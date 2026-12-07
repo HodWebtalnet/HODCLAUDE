@@ -146,9 +146,9 @@ def end_card(t):
     s = 0.9 + 0.1 * eo(u / 0.6); lw = int(460 * s); lh = int(LG.height * lw / LG.width)
     lg = LG.resize((lw, max(lh, 1)), Image.LANCZOS); al = lg.getchannel("A").point(lambda v: int(v * eo(u / 0.5))); lg.putalpha(al)
     im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2))
-    f = FH(54)
-    pill(d, "מה מהשולחן הזה", f, 560, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
-    pill(d, "כבר נמצא אצלכם?", f, 618, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    f = FH(62)
+    pill(d, "מה מהשולחן הזה", f, 528, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
+    pill(d, "כבר נמצא אצלכם?", f, 584, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
     disclaimer(d, t, T0["end"] + 0.7, (220, 235, 220), (0, 0, 0, 0))
     return im
 
