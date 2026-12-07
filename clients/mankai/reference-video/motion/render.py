@@ -1,0 +1,174 @@
+# Hyper-motion edit for the Mankai reference video. Usage: python3 -I render.py <raw60.mp4> <fonts_dir> <logo.png> <out.mp4>
+import sys, math, subprocess, numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+SRC, FD, LOGO, OUT = sys.argv[1:5]
+SW, SH, SFPS = 496, 864, 60          # source (interpolated)
+W, H, FPS = 720, 1280, 30            # output
+GREEN, LIME = (0, 67, 18), (192, 249, 110)
+FH = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
+FB = lambda s: ImageFont.truetype(f"{FD}/SimonaPro-Medium.ttf", s)
+
+def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3            # ease-out cubic
+def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)         # smoothstep
+def back(u): u = min(max(u, 0), 1); c = 1.7; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2
+
+# ---- timeline: (name, out_dur, src_a, src_b, ease) ----
+SEG = [("intro", 1.7, None, None, None), ("walnut", 1.3, 0.0, 1.6, eo), ("skip", 0.35, 1.6, 3.7, eio),
+       ("tea", 1.4, 3.7, 5.8, eio), ("glass", 1.1, 5.8, 6.7, eo), ("skip", 0.3, 6.7, 7.9, eio),
+       ("plate", 1.0, 7.9, 8.9, eo), ("salad", 0.9, 8.9, 10.0, eo), ("shoes", 1.1, 10.0, 11.4, eo),
+       ("pull", 3.2, 11.4, 14.6, eio), ("wipe", 0.45, 14.6, 14.9, eio), ("end", 2.6, None, None, None)]
+T0 = {}; t = 0
+for s in SEG: T0.setdefault(s[0], t); s_ = s; t += s[1]
+TOTAL = t
+def seg_at(t):
+    a = 0
+    for s in SEG:
+        if t < a + s[1]: return s, (t - a) / s[1], a
+        a += s[1]
+    return SEG[-1], 1.0, a - SEG[-1][1]
+def src_time(t):
+    s, u, _ = seg_at(t)
+    if s[2] is None: return None
+    return s[2] + (s[3] - s[2]) * s[4](u)
+LAND = {"walnut": T0["walnut"] + 0.85, "tea": T0["tea"] + 0.95, "glass": T0["glass"] + 0.6, "plate": T0["plate"] + 0.65,
+        "salad": T0["salad"] + 0.6, "shoes": T0["shoes"] + 0.7}
+
+# ---- camera zoom ----
+def zoom(t):
+    if t < T0["walnut"]: return 1.0
+    z = 1.16
+    for k, tl in LAND.items():                      # punch-in on each landing
+        if 0 <= t - tl < 0.5: z += 0.045 * math.sin(math.pi * eo((t - tl) / 0.5))
+    if t < T0["walnut"] + 0.35: z = 1.6 - (1.6 - z) * eo((t - T0["walnut"]) / 0.35)   # land from whip
+    if t >= T0["pull"]: z = 1.16 - 0.16 * eio((t - T0["pull"]) / 1.6)
+    return z
+
+# ---- source reader (monotonic) ----
+class Reader:
+    def __init__(s):
+        s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", SRC, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+        s.buf = {}; s.n = -1
+    def get(s, i):
+        while s.n < i:
+            b = s.p.stdout.read(SW * SH * 3)
+            if not b: break
+            s.n += 1; s.buf[s.n] = np.frombuffer(b, np.uint8).reshape(SH, SW, 3)
+            for k in [k for k in s.buf if k < s.n - 40]: del s.buf[k]
+        return s.buf.get(min(i, s.n), s.buf[max(s.buf)])
+R = Reader()
+def frame_at(st, dt_src):
+    i = int(round(st * SFPS)); n = int(min(8, max(1, round(dt_src * SFPS))))   # motion blur when fast
+    fr = [R.get(max(0, i - k)).astype(np.float32) for k in range(n)][::-1]
+    return Image.fromarray(np.mean(fr, axis=0).astype(np.uint8))
+
+EMPTY = None
+def crop_zoom(img, z, cx=0.5, cy=0.5):
+    z = max(z, 1.0); w, h = img.size; cw, ch = w / z, h / z
+    x0 = min(max(cx * w - cw / 2, 0), w - cw); y0 = min(max(cy * h - ch / 2, 0), h - ch)
+    return img.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
+
+# ---- text ----
+def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(22, 12)):
+    a = eo((t - t_in) / 0.28)
+    if a <= 0: return
+    dy = int(26 * (1 - a))
+    bb = d.textbbox((0, 0), txt, font=font, direction="rtl", language="he")
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    x = (W - tw) // 2; yy = y + dy
+    if bg[3] > 0: d.rounded_rectangle([x - pad[0], yy - pad[1], x + tw + pad[0], yy + th + pad[1] + 6], radius=(th + 2 * pad[1]) // 2,
+                        fill=bg[:3] + (int(bg[3] * a),))
+    d.text((x - bb[0], yy - bb[1]), txt, font=font, fill=fg + (int(255 * a),), direction="rtl", language="he")
+def text_layer(t):
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
+    if t < T0["walnut"] + 0.1:
+        f = FH(50)
+        for k, ln in enumerate(["מה היה על השולחן", "של הקבוצה הירוקה", "במחקר DIRECT-PLUS?"]):
+            pill(d, ln, f, 470 + k * 92, 0.15 + k * 0.18, t)
+    elif t < T0["plate"] + 0.2:
+        f = FH(44)
+        if t < LAND["tea"] - 0.15: pill(d, "אגוזי מלך,", f, 70, LAND["walnut"] - 0.2, t)
+        else: pill(d, "אגוזי מלך, תה ירוק", f, 70, LAND["tea"] - 0.15, t)
+        pill(d, "ומשקה מנקאי.", f, 150, LAND["glass"] - 0.15, t)
+    elif t < T0["pull"]:
+        f = FH(44)
+        pill(d, "פחות מזון מן החי,", f, 70, T0["plate"] + 0.2, t)
+        pill(d, "ולצד זה פעילות גופנית.", f, 150, LAND["shoes"] - 0.2, t)
+    elif t < T0["wipe"]:
+        f = FH(40)
+        pill(d, "זו התוכנית שנבדקה במחקר.", f, 70, T0["pull"] + 0.25, t)
+        pill(d, "התוצאות שייכות לתוכנית כולה.", f, 145, T0["pull"] + 0.55, t)
+        disclaimer(d, t, T0["pull"] + 0.8, GREEN, (255, 255, 255, 215))
+    return L
+def disclaimer(d, t, t_in, fg, bg):
+    f = FB(20)
+    for k, ln in enumerate(["מבוסס על מחקר DIRECT-PLUS של אוניברסיטת בן-גוריון.", "המחקר בחן תוכנית תזונה ואורח חיים כוללת ולא את המוצר לבדו."]):
+        pill(d, ln, f, H - 120 + k * 44, t_in, t, fg=fg, bg=bg, pad=(14, 6))
+
+# ---- connecting lines (source coords) ----
+P = {"walnut": (138, 205), "tea": (352, 195), "glass": (98, 358), "plate": (298, 425), "salad": (140, 625), "shoes": (350, 700)}
+E = [("walnut", "tea"), ("walnut", "glass"), ("tea", "plate"), ("glass", "plate"), ("glass", "salad"), ("plate", "salad"), ("plate", "shoes"), ("salad", "shoes")]
+def to_out(p, z):
+    cw, ch = SW / z, SH / z; x0, y0 = (SW - cw) / 2, (SH - ch) / 2
+    return ((p[0] - x0) * W / cw, (p[1] - y0) * H / ch)
+def lines_layer(t, z):
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); t1 = T0["pull"] + 1.0
+    if t < t1: return L
+    for k, (a, b) in enumerate(E):
+        u = eio((t - t1 - k * 0.12) / 0.35)
+        if u <= 0: continue
+        pa, pb = to_out(P[a], z), to_out(P[b], z)
+        d.line([pa, (pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u)], fill=GREEN + (235,), width=4)
+    for k, (n, p) in enumerate(P.items()):
+        u = back((t - t1 - k * 0.1) / 0.3)
+        if u <= 0: continue
+        x, y = to_out(p, z); r = 11 * u
+        d.ellipse([x - r, y - r, x + r, y + r], fill=LIME + (255,), outline=GREEN + (255,), width=3)
+    return L
+
+# ---- end card ----
+LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
+def end_card(t):
+    u = t - T0["end"]
+    im = Image.new("RGBA", (W, H), GREEN + (255,)); d = ImageDraw.Draw(im)
+    s = back(u / 0.5); lw = int(460 * max(s, 0.01)); lh = int(LG.height * lw / LG.width)
+    if lw > 2: im.alpha_composite(LG.resize((lw, max(lh, 1)), Image.LANCZOS), ((W - lw) // 2, 380 - lh // 2))
+    f = FH(54)
+    pill(d, "מה מהשולחן הזה", f, 560, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
+    pill(d, "כבר נמצא אצלכם?", f, 640, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    disclaimer(d, t, T0["end"] + 0.7, (220, 235, 220), (0, 0, 0, 0))
+    return im
+
+# ---- render ----
+enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                        "-vf", "unsharp=5:5:0.6", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", OUT], stdin=subprocess.PIPE)
+N = int(round(TOTAL * FPS)); prev = 0.0
+for i in range(N):
+    t = i / FPS; s, u, a = seg_at(t)
+    if s[0] == "intro":
+        if EMPTY is None:
+            b = subprocess.run(["ffmpeg", "-v", "error", "-ss", "3", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+            EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).crop((130, 450, 368, 864))
+        k = max(0, (t - (T0["walnut"] - 0.3)) / 0.3)                       # whip zoom out of intro
+        z = 1.0 + 0.04 * t / 1.7 + 0.9 * eio(k) ** 2
+        if k > 0:
+            fr = [np.asarray(crop_zoom(EMPTY, z - 0.12 * j * k).convert("RGB"), np.float32) for j in range(5)]
+            base = Image.fromarray(np.mean(fr, 0).astype(np.uint8)).convert("RGBA")
+        else: base = crop_zoom(EMPTY, z).convert("RGBA")
+    elif s[0] == "end":
+        base = end_card(t)
+    else:
+        st = src_time(t); dt = abs(st - prev); prev = st
+        z = zoom(t); base = crop_zoom(frame_at(st, dt), z).convert("RGBA")
+        if t < T0["walnut"] + 0.12:                                          # flash-blend from whip
+            base = Image.blend(base, crop_zoom(EMPTY, 1.9).convert("RGBA"), max(0, 1 - (t - T0["walnut"]) / 0.12))
+        base.alpha_composite(lines_layer(t, z))
+        if s[0] == "wipe":                                                   # green circle wipe from the glass
+            r = int(1500 * eio(u)); gx, gy = to_out(P["glass"], z)
+            m = Image.new("L", (W, H)); ImageDraw.Draw(m).ellipse([gx - r, gy - r, gx + r, gy + r], fill=255)
+            base.paste(Image.new("RGBA", (W, H), GREEN + (255,)), (0, 0), m)
+    if s[0] != "end": base.alpha_composite(text_layer(t))
+    enc.stdin.write(base.convert("RGB").tobytes())
+enc.stdin.close(); enc.wait()
+ev = {"total": round(TOTAL, 2), "whip": round(T0["walnut"] - 0.3, 2), "wipe": round(T0["wipe"], 2), "end": round(T0["end"], 2),
+      "skips": [round(T0["skip"], 2), round(T0["plate"] - 0.3, 2)], "lands": {k: round(v, 2) for k, v in LAND.items()}}
+print(ev)
