@@ -26,21 +26,33 @@ def seg_at(t):
         if t < a + s[1]: return s, (t - a) / s[1], a
         a += s[1]
     return SEG[-1], 1.0, a - SEG[-1][1]
+KX, KY = [], []
+_a = 0
+for _s in SEG:
+    if _s[2] is not None:
+        if not KX: KX.append(_a); KY.append(_s[2])
+        KX.append(_a + _s[1]); KY.append(_s[3])
+    _a += _s[1]
+KX, KY = np.array(KX), np.array(KY)
+_d = np.diff(KY) / np.diff(KX)
+_m = np.concatenate([[_d[0]], [(0 if a * b <= 0 else 2 / (1 / a + 1 / b)) for a, b in zip(_d[:-1], _d[1:])], [_d[-1]]])
 def src_time(t):
     s, u, _ = seg_at(t)
     if s[2] is None: return None
-    return s[2] + (s[3] - s[2]) * s[4](u)
+    i = min(max(np.searchsorted(KX, t) - 1, 0), len(KX) - 2)
+    h = KX[i + 1] - KX[i]; x = (t - KX[i]) / h
+    h00, h10, h01, h11 = 2*x**3 - 3*x**2 + 1, x**3 - 2*x**2 + x, -2*x**3 + 3*x**2, x**3 - x**2
+    return float(h00 * KY[i] + h10 * h * _m[i] + h01 * KY[i + 1] + h11 * h * _m[i + 1])
 LAND = {"walnut": T0["walnut"] + 0.85, "tea": T0["tea"] + 0.95, "glass": T0["glass"] + 0.6, "plate": T0["plate"] + 0.65,
         "salad": T0["salad"] + 0.6, "shoes": T0["shoes"] + 0.7}
 
 # ---- camera zoom ----
 def zoom(t):
     if t < T0["walnut"]: return 1.0
-    z = 1.16
-    for k, tl in LAND.items():                      # punch-in on each landing
-        if 0 <= t - tl < 0.5: z += 0.045 * math.sin(math.pi * eo((t - tl) / 0.5))
-    if t < T0["walnut"] + 0.35: z = 1.6 - (1.6 - z) * eo((t - T0["walnut"]) / 0.35)   # land from whip
-    if t >= T0["pull"]: z = 1.16 - 0.16 * eio((t - T0["pull"]) / 1.6)
+    zp = 1.12 + 0.06 * eio((t - T0["walnut"]) / (T0["pull"] - T0["walnut"]))          # slow steady push-in
+    if t < T0["walnut"] + 0.6: zp = 1.3 - (1.3 - zp) * eio((t - T0["walnut"]) / 0.6)   # soft settle after intro
+    z = zp
+    if t >= T0["pull"]: z = 1.18 - 0.18 * eio((t - T0["pull"]) / 2.0)
     return z
 
 # ---- source reader (monotonic) ----
@@ -71,7 +83,7 @@ def crop_zoom(img, z, cx=0.5, cy=0.5):
 def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(22, 12)):
     a = eo((t - t_in) / 0.28)
     if a <= 0: return
-    dy = int(26 * (1 - a))
+    dy = int(12 * (1 - a))
     bb = d.textbbox((0, 0), txt, font=font, direction="rtl", language="he")
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     x = (W - tw) // 2; yy = y + dy
@@ -119,7 +131,7 @@ def lines_layer(t, z):
         pa, pb = to_out(P[a], z), to_out(P[b], z)
         d.line([pa, (pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u)], fill=GREEN + (235,), width=4)
     for k, (n, p) in enumerate(P.items()):
-        u = back((t - t1 - k * 0.1) / 0.3)
+        u = eo((t - t1 - k * 0.1) / 0.35)
         if u <= 0: continue
         x, y = to_out(p, z); r = 11 * u
         d.ellipse([x - r, y - r, x + r, y + r], fill=LIME + (255,), outline=GREEN + (255,), width=3)
@@ -130,8 +142,9 @@ LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
 def end_card(t):
     u = t - T0["end"]
     im = Image.new("RGBA", (W, H), GREEN + (255,)); d = ImageDraw.Draw(im)
-    s = back(u / 0.5); lw = int(460 * max(s, 0.01)); lh = int(LG.height * lw / LG.width)
-    if lw > 2: im.alpha_composite(LG.resize((lw, max(lh, 1)), Image.LANCZOS), ((W - lw) // 2, 380 - lh // 2))
+    s = 0.9 + 0.1 * eo(u / 0.6); lw = int(460 * s); lh = int(LG.height * lw / LG.width)
+    lg = LG.resize((lw, max(lh, 1)), Image.LANCZOS); al = lg.getchannel("A").point(lambda v: int(v * eo(u / 0.5))); lg.putalpha(al)
+    im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2))
     f = FH(54)
     pill(d, "מה מהשולחן הזה", f, 560, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
     pill(d, "כבר נמצא אצלכם?", f, 640, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
@@ -149,8 +162,8 @@ for i in range(N):
             b = subprocess.run(["ffmpeg", "-v", "error", "-ss", "3", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
             EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).crop((130, 450, 368, 864))
         k = max(0, (t - (T0["walnut"] - 0.3)) / 0.3)                       # whip zoom out of intro
-        z = 1.0 + 0.04 * t / 1.7 + 0.9 * eio(k) ** 2
-        if k > 0:
+        z = 1.0 + 0.05 * t / 1.7 + 0.3 * eio(k)
+        if False:
             fr = [np.asarray(crop_zoom(EMPTY, z - 0.12 * j * k).convert("RGB"), np.float32) for j in range(5)]
             base = Image.fromarray(np.mean(fr, 0).astype(np.uint8)).convert("RGBA")
         else: base = crop_zoom(EMPTY, z).convert("RGBA")
@@ -159,8 +172,10 @@ for i in range(N):
     else:
         st = src_time(t); dt = abs(st - prev); prev = st
         z = zoom(t); base = crop_zoom(frame_at(st, dt), z).convert("RGBA")
-        if t < T0["walnut"] + 0.12:                                          # flash-blend from whip
-            base = Image.blend(base, crop_zoom(EMPTY, 1.9).convert("RGBA"), max(0, 1 - (t - T0["walnut"]) / 0.12))
+        if t < T0["walnut"] + 0.35:
+            base = Image.blend(base, crop_zoom(EMPTY, 1.35).convert("RGBA"), max(0.0, 1 - eio((t - T0["walnut"]) / 0.35)))
+        if False:
+            pass
         base.alpha_composite(lines_layer(t, z))
         if s[0] == "wipe":                                                   # green circle wipe from the glass
             r = int(1500 * eio(u)); gx, gy = to_out(P["glass"], z)
