@@ -115,7 +115,7 @@ def text_layer(t):
 def disclaimer(d, t, t_in, fg, bg):
     f = FB(20)
     for k, ln in enumerate(["מבוסס על מחקר DIRECT-PLUS של אוניברסיטת בן-גוריון.", "המחקר בחן תוכנית תזונה ואורח חיים כוללת ולא את המוצר לבדו."]):
-        pill(d, ln, f, H - 120 + k * 44, t_in, t, fg=fg, bg=bg, pad=(14, 6))
+        pill(d, ln, f, H - 210 + k * 34, t_in, t, fg=fg, bg=bg, pad=(14, 6))
 
 # ---- connecting lines (source coords) ----
 P = {"walnut": (138, 205), "tea": (352, 195), "glass": (98, 358), "plate": (298, 425), "salad": (140, 625), "shoes": (350, 700)}
@@ -147,8 +147,8 @@ def end_card(t):
     lg = LG.resize((lw, max(lh, 1)), Image.LANCZOS); al = lg.getchannel("A").point(lambda v: int(v * eo(u / 0.5))); lg.putalpha(al)
     im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2))
     f = FH(62)
-    pill(d, "מה מהשולחן הזה", f, 528, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
-    pill(d, "כבר נמצא אצלכם?", f, 584, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    pill(d, "מה מהשולחן הזה", f, 524, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
+    pill(d, "כבר נמצא אצלכם?", f, 590, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
     disclaimer(d, t, T0["end"] + 0.7, (220, 235, 220), (0, 0, 0, 0))
     return im
 
