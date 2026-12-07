@@ -2,7 +2,9 @@
 import sys, math, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 SRC, FD, LOGO, OUT = sys.argv[1:5]
-SW, SH, SFPS = 496, 864, 60          # source (interpolated)
+import json
+CFG = json.load(open(sys.argv[5])) if len(sys.argv) > 5 else {}   # optional per-source config (see motion/hq.json)
+SW, SH, SFPS = CFG.get("src_size", [496, 864]) + [60]          # source (interpolated)
 W, H, FPS = 720, 1280, 30            # output
 GREEN, LIME = (0, 67, 18), (192, 249, 110)
 FH = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
@@ -17,6 +19,8 @@ SEG = [("intro", 1.7, None, None, None), ("walnut", 1.3, 0.0, 1.6, eo), ("skip",
        ("tea", 1.4, 3.7, 5.8, eio), ("glass", 1.1, 5.8, 6.7, eo), ("skip", 0.3, 6.7, 7.9, eio),
        ("plate", 1.0, 7.9, 8.9, eo), ("salad", 0.9, 8.9, 10.0, eo), ("shoes", 1.1, 10.0, 11.4, eo),
        ("pull", 3.2, 11.4, 14.6, eio), ("wipe", 0.45, 14.6, 14.9, eio), ("end", 2.6, None, None, None)]
+EASE = {"eo": eo, "eio": eio, None: None}
+if "seg" in CFG: SEG = [(n, d, a, b, EASE[e]) for n, d, a, b, e in CFG["seg"]]
 T0 = {}; t = 0
 for s in SEG: T0.setdefault(s[0], t); s_ = s; t += s[1]
 TOTAL = t
@@ -45,6 +49,11 @@ def src_time(t):
     return float(h00 * KY[i] + h10 * h * _m[i] + h01 * KY[i + 1] + h11 * h * _m[i + 1])
 LAND = {"walnut": T0["walnut"] + 0.85, "tea": T0["tea"] + 0.95, "glass": T0["glass"] + 0.6, "plate": T0["plate"] + 0.65,
         "salad": T0["salad"] + 0.6, "shoes": T0["shoes"] + 0.7}
+if "land_src" in CFG:                                                # output time at which each item lands
+    _ts = np.arange(T0["walnut"], T0["end"], 1 / 120)
+    _ss = np.array([src_time(x) for x in _ts])
+    LAND = {k: float(_ts[np.argmax(_ss >= v)]) for k, v in CFG["land_src"].items()}
+POPS = CFG.get("pops", [])                                           # hard cuts in the source, dissolved over
 
 # ---- camera zoom ----
 def zoom(t):
@@ -69,6 +78,13 @@ class Reader:
         return s.buf.get(min(i, s.n), s.buf[max(s.buf)])
 R = Reader()
 def frame_at(st, dt_src):
+    for pt in POPS:                                                  # soft dissolve across a pop in the source
+        w = 0.18
+        if abs(st - pt) < w:
+            k = eio((st - pt + w) / (2 * w)); fa = _frame(pt - w - 0.02, dt_src); fb = _frame(max(st, pt + 0.04), dt_src)
+            return Image.blend(fa, fb, k)
+    return _frame(st, dt_src)
+def _frame(st, dt_src):
     i = int(round(st * SFPS)); n = int(min(8, max(1, round(dt_src * SFPS))))   # motion blur when fast
     fr = [R.get(max(0, i - k)).astype(np.float32) for k in range(n)][::-1]
     return Image.fromarray(np.mean(fr, axis=0).astype(np.uint8))
@@ -118,7 +134,7 @@ def disclaimer(d, t, t_in, fg, bg):
         pill(d, ln, f, H - 210 + k * 34, t_in, t, fg=fg, bg=bg, pad=(14, 6))
 
 # ---- connecting lines (source coords) ----
-P = {"walnut": (138, 205), "tea": (352, 195), "glass": (98, 358), "plate": (298, 425), "salad": (140, 625), "shoes": (350, 700)}
+P = {k: tuple(v) for k, v in CFG.get("points", {"walnut": (138, 205), "tea": (352, 195), "glass": (98, 358), "plate": (298, 425), "salad": (140, 625), "shoes": (350, 700)}).items()}
 E = [("walnut", "tea"), ("walnut", "glass"), ("tea", "plate"), ("glass", "plate"), ("glass", "salad"), ("plate", "salad"), ("plate", "shoes"), ("salad", "shoes")]
 def to_out(p, z):
     cw, ch = SW / z, SH / z; x0, y0 = (SW - cw) / 2, (SH - ch) / 2
@@ -160,8 +176,8 @@ for i in range(N):
     t = i / FPS; s, u, a = seg_at(t)
     if s[0] == "intro":
         if EMPTY is None:
-            b = subprocess.run(["ffmpeg", "-v", "error", "-ss", "3", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-            EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).crop((130, 450, 368, 864))
+            b = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(CFG.get("empty_t", 3)), "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+            EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).crop(tuple(CFG.get("empty_box", (130, 450, 368, 864))))
         k = max(0, (t - (T0["walnut"] - 0.3)) / 0.3)                       # whip zoom out of intro
         z = 1.0 + 0.05 * t / 1.7 + 0.3 * eio(k)
         if False:
