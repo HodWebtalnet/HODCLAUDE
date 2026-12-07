@@ -86,10 +86,11 @@ def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(22, 1
     dy = int(12 * (1 - a))
     bb = d.textbbox((0, 0), txt, font=font, direction="rtl", language="he")
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    x = (W - tw) // 2; yy = y + dy
-    if bg[3] > 0: d.rounded_rectangle([x - pad[0], yy - pad[1], x + tw + pad[0], yy + th + pad[1] + 6], radius=(th + 2 * pad[1]) // 2,
+    ph = int(font.size * 1.05) + 2 * pad[1]                 # fixed capsule height per font size
+    x = (W - tw) // 2; top = y + dy; cy = top + ph / 2      # ink centred exactly in the capsule
+    if bg[3] > 0: d.rounded_rectangle([x - pad[0], top, x + tw + pad[0], top + ph], radius=ph // 2,
                         fill=bg[:3] + (int(bg[3] * a),))
-    d.text((x - bb[0], yy - bb[1]), txt, font=font, fill=fg + (int(255 * a),), direction="rtl", language="he")
+    d.text((x - bb[0], cy - (bb[1] + bb[3]) / 2), txt, font=font, fill=fg + (int(255 * a),), direction="rtl", language="he")
 def text_layer(t):
     L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
     if t < T0["walnut"] + 0.1:
@@ -147,7 +148,7 @@ def end_card(t):
     im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2))
     f = FH(54)
     pill(d, "מה מהשולחן הזה", f, 560, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
-    pill(d, "כבר נמצא אצלכם?", f, 640, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    pill(d, "כבר נמצא אצלכם?", f, 618, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
     disclaimer(d, t, T0["end"] + 0.7, (220, 235, 220), (0, 0, 0, 0))
     return im
 
