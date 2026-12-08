@@ -179,7 +179,7 @@ for i in range(N):
             b = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(CFG.get("empty_t", 3)), "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
             EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).crop(tuple(CFG.get("empty_box", (130, 450, 368, 864))))
         k = max(0, (t - (T0["walnut"] - 0.3)) / 0.3)                       # whip zoom out of intro
-        z = 1.0 + 0.05 * t / 1.7 + 0.3 * eio(k)
+        z = 1.0 + 0.05 * t / T0["walnut"] + 0.3 * eio(k)
         if False:
             fr = [np.asarray(crop_zoom(EMPTY, z - 0.12 * j * k).convert("RGB"), np.float32) for j in range(5)]
             base = Image.fromarray(np.mean(fr, 0).astype(np.uint8)).convert("RGBA")
