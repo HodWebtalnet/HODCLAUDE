@@ -1,0 +1,15 @@
+{
+  "src_size": [720, 1280],
+  "seg": [["intro", 3.0, null, null, null],
+          ["tomato", 1.4, 0.4, 2.6, "eo"], ["hummus", 1.4, 2.6, 5.1, "eio"], ["parsley", 1.4, 5.1, 6.35, "eo"],
+          ["walnut", 1.4, 6.35, 7.1, "eo"], ["oats", 1.4, 7.1, 8.2, "eo"], ["turmeric", 1.4, 8.2, 10.1, "eio"],
+          ["spoon", 3.0, 10.1, 12.5, "eo"],
+          ["pull", 2.6, 12.5, 14.7, "eio"], ["wipe", 0.4, 14.7, 14.95, "eio"], ["end", 2.6, null, null, null]],
+  "land_src": {"tomato": 1.6, "hummus": 2.9, "parsley": 5.75, "walnut": 6.6, "oats": 7.6, "turmeric": 8.8, "spoon": 10.35},
+  "pops": [2.875, 5.208, 6.542, 7.292, 8.583, 10.292],
+  "points": {"tomato": [220, 390], "hummus": [510, 380], "parsley": [140, 640], "walnut": [576, 660], "oats": [230, 900], "turmeric": [504, 896], "spoon": [355, 648]},
+  "recolor": {"t0": 10.29, "c": [355, 648], "r": [42, 48], "rgb": [30, 92, 38], "lum_ref": 80},
+  "zoom": [1.06, 0.04, 1.2],
+  "cy": 0.0,
+  "empty_t": 0.2
+}

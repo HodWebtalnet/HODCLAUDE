@@ -54,9 +54,27 @@ class Reader:
             for k in [k for k in s.buf if k < s.n - 40]: del s.buf[k]
         return s.buf.get(min(i, s.n), s.buf[max(s.buf)])
 R = Reader()
+POPS = CFG.get("pops", [])                                          # hard cuts in the source -> soft dissolve
+RC = CFG.get("recolor")                                             # deep-green powder in the spoon
+if RC:
+    _yy, _xx = np.mgrid[0:SH, 0:SW]
+    _ell = np.clip((1 - np.hypot((_xx - RC["c"][0]) / RC["r"][0], (_yy - RC["c"][1]) / RC["r"][1])) * 8, 0, 1).astype(np.float32)
+    _TG = np.array(RC["rgb"], np.float32)
+def recolor(img, st):
+    if not RC or st < RC["t0"]: return img
+    a = np.asarray(img).astype(np.float32); lum = a @ np.array([0.3, 0.59, 0.11], np.float32)
+    m = (_ell * np.clip((150 - lum) / 25, 0, 1) * min(1, (st - RC["t0"]) / 0.15))[..., None]
+    col = np.clip(_TG * (lum / RC["lum_ref"])[..., None], 0, 255)
+    return Image.fromarray((a * (1 - m) + col * m).astype(np.uint8))
 def frame_at(st, dt):
+    for pt in POPS:
+        w = 0.2
+        if abs(st - pt) < w:
+            return Image.blend(_frame(pt - w - 0.02, dt), _frame(max(st, pt + 0.04), dt), eio((st - pt + w) / (2 * w)))
+    return _frame(st, dt)
+def _frame(st, dt):
     i = int(round(st * SFPS)); n = int(min(8, max(1, round(dt * SFPS))))
-    return Image.fromarray(np.mean([R.get(max(0, i - k)).astype(np.float32) for k in range(n)], 0).astype(np.uint8))
+    return recolor(Image.fromarray(np.mean([R.get(max(0, i - k)).astype(np.float32) for k in range(n)], 0).astype(np.uint8)), st)
 def crop_zoom(img, z, cy=0.5):
     z = max(z, 1.0); w, h = img.size; cw, ch = w / z, h / z
     x0 = (w - cw) / 2; y0 = min(max(cy * h - ch / 2, 0), h - ch)
