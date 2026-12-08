@@ -9,7 +9,8 @@ GREEN, LIME, WHITE = (0, 67, 18), (192, 249, 110), (255, 255, 255)
 FH = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
 def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3
 def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
-EASE = {"eo": eo, "eio": eio, None: None}
+def eo2(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 2              # gentle deceleration
+EASE = {"eo": eo, "eio": eio, "eo2": eo2, "lin": lambda u: u, None: None}
 SEG = [(n, d, a, b, EASE[e]) for n, d, a, b, e in CFG["seg"]]
 T0 = {}; t = 0
 for s in SEG: T0.setdefault(s[0], t); t += s[1]
@@ -28,9 +29,11 @@ for _s in SEG:
     _a += _s[1]
 KX, KY = np.array(KX), np.array(KY); _d = np.diff(KY) / np.diff(KX)
 _m = np.concatenate([[_d[0]], [(0 if a * b <= 0 else 2 / (1 / a + 1 / b)) for a, b in zip(_d[:-1], _d[1:])], [_d[-1]]])
+LIN = lambda u: u
 def src_time(t):
     s, u, _ = seg_at(t)
     if s[2] is None: return None
+    if CFG.get("hard_cuts"): return s[2] + (s[3] - s[2]) * (s[4] or LIN)(u)
     i = min(max(np.searchsorted(KX, t) - 1, 0), len(KX) - 2); h = KX[i + 1] - KX[i]; x = (t - KX[i]) / h
     h00, h10, h01, h11 = 2*x**3 - 3*x**2 + 1, x**3 - 2*x**2 + x, -2*x**3 + 3*x**2, x**3 - x**2
     return float(h00 * KY[i] + h10 * h * _m[i] + h01 * KY[i + 1] + h11 * h * _m[i + 1])
@@ -71,9 +74,10 @@ def frame_at(st, dt):
         if abs(st - pt) < w:
             return Image.blend(_frame(pt - w - 0.02, dt), _frame(max(st, pt + 0.04), dt), eio((st - pt + w) / (2 * w)))
     return _frame(st, dt)
+FLOOR = [0]                                                         # first source frame of the current shot
 def _frame(st, dt):
     i = int(round(st * SFPS)); n = int(min(8, max(1, round(dt * SFPS))))
-    return recolor(Image.fromarray(np.mean([R.get(max(0, i - k)).astype(np.float32) for k in range(n)], 0).astype(np.uint8)), st)
+    return recolor(Image.fromarray(np.mean([R.get(max(FLOOR[0], i - k)).astype(np.float32) for k in range(n)], 0).astype(np.uint8)), st)
 def crop_zoom(img, z, cy=0.5):
     z = max(z, 1.0); w, h = img.size; cw, ch = w / z, h / z
     x0 = (w - cw) / 2; y0 = min(max(cy * h - ch / 2, 0), h - ch)
@@ -149,7 +153,7 @@ def end_card(t):
     lg = LG.resize((lw, max(lh, 1)), Image.LANCZOS); lg.putalpha(lg.getchannel("A").point(lambda v: int(v * eo(u / 0.5))))
     im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2)); f = FH(62)
     pill(d, "כמה צמחים", f, 524, T0["end"] + 0.35, t, fg=WHITE, bg=(0, 0, 0, 0))
-    pill(d, "נכנסים לכם לשבוע?", f, 590, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    pill(d, "כבר צרכתם השבוע?", f, 590, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
     return im
 # ---- render ----
 b = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(CFG.get("empty_t", 0.5)), "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
@@ -165,7 +169,8 @@ for i in range(int(round(TOTAL * FPS))):
     elif s[0] == "end": base = end_card(t)
     elif s[0] == "mosaic": base = mosaic(t)
     else:
-        st = src_time(t); dt = abs(st - prev); prev = st; z = zoom(t)
+        FLOOR[0] = int(math.ceil(s[2] * SFPS)) if CFG.get("hard_cuts") else 0
+        st = src_time(t); dt = abs(st - prev) if abs(st - prev) < 0.2 else (s[3] - s[2]) / s[1] / FPS; prev = st; z = zoom(t)
         base = crop_zoom(frame_at(st, dt), z, 0.5).convert("RGBA")
     if s[0] != "end":
         base.alpha_composite(text_layer(t))
