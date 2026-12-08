@@ -11,7 +11,7 @@ def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3
 def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
 # (name, duration, source clip, source start, caption)
 # (name, duration, source clip, source start, playback speed, caption)
-SHOTS = [("s1", 6.0, "v4/v1.mp4", 0.0, 1.0, "כפית כשמתחשק לערבב."), ("s2", 4.0, "v4/v2.mp4", 0.0, 1.0, "כמוסות כשנוח לקחת."),
+SHOTS = [("s1", 6.0, "v4/v1.mp4", 0.0, 1.0, "כפית כשמתחשק לערבב."), ("s2", 4.0, "v4/v2c.mp4", 0.0, 1.0, "כמוסות כשנוח לקחת."),
          ("s3", 3.4, "v4/v3.mp4", 0.0, 0.8, "או בחביתה של הבוקר."), ("s4", 6.0, "v4/v4.mp4", 0.0, 1.0, "או ביוגורט."),
          ("s5", 5.0, "v2/v5.mp4", 0.0, 1.0, "שיגרה ירוקה. איך שנוח לכם."), ("end", 4.0, None, 0, 1.0, None)]
 def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(33, 18)):
