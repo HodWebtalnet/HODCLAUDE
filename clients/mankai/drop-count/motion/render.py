@@ -7,6 +7,7 @@ SW, SH = CFG["src_size"]; SFPS = 60
 W, H, FPS = 720, 1280, 30
 GREEN, LIME, WHITE = (0, 67, 18), (192, 249, 110), (255, 255, 255)
 FH = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
+FB = lambda s: ImageFont.truetype(f"{FD}/SimonaPro-Medium.ttf", s)
 def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3
 def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
 def eo2(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 2              # gentle deceleration
@@ -57,7 +58,7 @@ R = Reader()
 POPS = CFG.get("pops", [])                                          # hard cuts in the source -> soft dissolve
 GR = CFG.get("grade")                                               # olive/yellow -> deep Mankai green in the hero shot
 def recolor(img, st):
-    if not GR or st < GR["t0"]: return img
+    if not GR or st < GR["t0"] or st >= GR.get("t1", 1e9): return img
     a = np.asarray(img).astype(np.float32) / 255; r, g, b = a[..., 0], a[..., 1], a[..., 2]
     mx = a.max(-1); mn = a.min(-1); c = mx - mn + 1e-6
     h = np.where(mx == r, ((g - b) / c) % 6, np.where(mx == g, (b - r) / c + 2, (r - g) / c + 4)) * 60
@@ -107,8 +108,10 @@ def text_layer(t):
         build(d, f, 70, [("tomato", "עגבנייה,"), ("hummus", "עגבנייה, חומוס,"), ("parsley", "עגבנייה, חומוס, פטרוזיליה.")], t)
         build(d, f, 150, [("walnut", "אגוזים,"), ("oats", "אגוזים, שיבולת שועל,"), ("turmeric", "אגוזים, שיבולת שועל, כורכום.")], t)
     elif t < T0["spoon"]: pass                                          # half-second breath before the hero
-    elif t < T0["mosaic"]:
+    elif t < T0["stir"]:
         pill(d, "ועוד צמח אחד", FH(44), 70, T0["spoon"] + 0.2, t); pill(d, "שנכנס בכפית.", FH(44), 150, T0["spoon"] + 0.5, t)
+    elif t < T0["mosaic"]:
+        pill(d, "כ-60 רכיבי תזונה", FH(44), 70, T0["stir"] + 0.15, t); pill(d, "בכפית אחת ביום.", FH(44), 150, T0["stir"] + 0.45, t)
     elif t < T0["end"] - 0.3:
         pill(d, "כמה יצא לכם?", FH(44), 70, T0["mosaic"] + 0.25, t); pill(d, "כתבו את המספר שלכם בתגובות.", FH(44), 150, T0["mosaic"] + 0.55, t)
     return L
@@ -154,6 +157,7 @@ def end_card(t):
     im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2)); f = FH(62)
     pill(d, "כמה צמחים", f, 524, T0["end"] + 0.35, t, fg=WHITE, bg=(0, 0, 0, 0))
     pill(d, "כבר צרכתם השבוע?", f, 590, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    pill(d, "100% ירק מנקאי טבעי · גדל בקיבוץ בארי", FB(22), H - 210, T0["end"] + 0.75, t, fg=(220, 235, 220), bg=(0, 0, 0, 0), pad=(14, 6))
     return im
 # ---- render ----
 b = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(CFG.get("empty_t", 0.5)), "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout

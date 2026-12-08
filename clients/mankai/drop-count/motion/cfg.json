@@ -1,15 +1,153 @@
 {
-  "src_size": [720, 1280],
-  "hard_cuts": true,
-  "seg": [["intro", 3.0, null, null, null],
-          ["tomato", 2.4, 1.0, 3.02, "eo2"], ["hummus", 2.4, 3.15, 4.69, "lin"], ["parsley", 2.4, 4.82, 6.02, "eo2"],
-          ["walnut", 2.4, 6.15, 7.65, "lin"], ["oats", 2.4, 7.78, 9.19, "lin"], ["turmeric", 2.4, 9.32, 10.32, "eo2"],
-          ["spoon", 3.4, 10.45, 15.0, "eio"],
-          ["mosaic", 2.6, null, null, null], ["end", 2.6, null, null, null]],
-  "intro_src": [0.0, 0.95],
-  "land_src": {"tomato": 1.45, "hummus": 3.2, "parsley": 4.95, "walnut": 6.3, "oats": 7.85, "turmeric": 9.42, "spoon": 11.3},
-  "stills": {"tomato": 2.6, "hummus": 3.9, "parsley": 5.5, "walnut": 7.3, "oats": 8.6, "turmeric": 10.1, "spoon": 14.2},
-  "points": {"tomato": [360, 640], "hummus": [360, 640], "parsley": [360, 640], "walnut": [360, 640], "oats": [360, 640], "turmeric": [360, 640], "spoon": [360, 800]},
-  "grade": {"t0": 10.375, "hue": [38, 115], "to_hue": 112, "v": 0.7},
-  "zoom": [1.0, 0.03, 1.0]
+ "src_size": [
+  720,
+  1280
+ ],
+ "hard_cuts": true,
+ "seg": [
+  [
+   "intro",
+   3.0,
+   null,
+   null,
+   null
+  ],
+  [
+   "tomato",
+   2.4,
+   1.0,
+   3.02,
+   "eo2"
+  ],
+  [
+   "hummus",
+   2.4,
+   3.15,
+   4.69,
+   "lin"
+  ],
+  [
+   "parsley",
+   2.4,
+   4.82,
+   6.02,
+   "eo2"
+  ],
+  [
+   "walnut",
+   2.4,
+   6.15,
+   7.65,
+   "lin"
+  ],
+  [
+   "oats",
+   2.4,
+   7.78,
+   9.19,
+   "lin"
+  ],
+  [
+   "turmeric",
+   2.4,
+   9.32,
+   10.32,
+   "eo2"
+  ],
+  [
+   "spoon",
+   2.2,
+   10.45,
+   14.9,
+   "eio"
+  ],
+  [
+   "stir",
+   2.2,
+   15.02,
+   19.6,
+   "eio"
+  ],
+  [
+   "mosaic",
+   2.6,
+   null,
+   null,
+   null
+  ],
+  [
+   "end",
+   2.6,
+   null,
+   null,
+   null
+  ]
+ ],
+ "intro_src": [
+  0.0,
+  0.95
+ ],
+ "land_src": {
+  "tomato": 1.45,
+  "hummus": 3.2,
+  "parsley": 4.95,
+  "walnut": 6.3,
+  "oats": 7.85,
+  "turmeric": 9.42,
+  "spoon": 11.3
+ },
+ "stills": {
+  "tomato": 2.6,
+  "hummus": 3.9,
+  "parsley": 5.5,
+  "walnut": 7.3,
+  "oats": 8.6,
+  "turmeric": 10.1,
+  "spoon": 14.2
+ },
+ "points": {
+  "tomato": [
+   360,
+   640
+  ],
+  "hummus": [
+   360,
+   640
+  ],
+  "parsley": [
+   360,
+   640
+  ],
+  "walnut": [
+   360,
+   640
+  ],
+  "oats": [
+   360,
+   640
+  ],
+  "turmeric": [
+   360,
+   640
+  ],
+  "spoon": [
+   360,
+   800
+  ]
+ },
+ "grade": {
+  "t0": 10.375,
+  "hue": [
+   38,
+   115
+  ],
+  "to_hue": 112,
+  "v": 0.7,
+  "t1": 14.95
+ },
+ "zoom": [
+  1.0,
+  0.03,
+  1.0
+ ]
 }
