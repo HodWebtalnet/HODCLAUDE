@@ -27,10 +27,10 @@ def frames(path):
         yield Image.fromarray(np.frombuffer(b, np.uint8).reshape(H, W, 3))
 # product composite: real packshot (background removed) on the generated bright counter
 BG = Image.open("frames/f4bg.png").convert("RGB").resize((W, H), Image.LANCZOS)
-PR = Image.open("frames/f4cut.png").convert("RGBA"); PR = PR.crop(PR.getbbox()); pw = 600; PR = PR.resize((pw, int(PR.height * pw / PR.width)), Image.LANCZOS)
+PR = Image.open("frames/f4cut.png").convert("RGBA"); PR = PR.crop(PR.getbbox()); pw = 470; PR = PR.resize((pw, int(PR.height * pw / PR.width)), Image.LANCZOS)
 SH = Image.new("RGBA", (W, H)); sh = Image.new("L", (pw, 60)); ImageDraw.Draw(sh).ellipse([20, 10, pw - 20, 50], fill=120)
-COMP = BG.copy().convert("RGBA"); px, py = (W - pw) // 2, 1010 - PR.height
-COMP.alpha_composite(Image.merge("RGBA", [Image.new("L", sh.size, 40)] * 3 + [sh.filter(ImageFilter.GaussianBlur(14))]), (px, 1010 - 40))
+COMP = BG.copy().convert("RGBA"); BASE = 905; px, py = 40, BASE - PR.height
+COMP.alpha_composite(Image.merge("RGBA", [Image.new("L", sh.size, 40)] * 3 + [sh.filter(ImageFilter.GaussianBlur(14))]), (px, BASE - 40))
 COMP.alpha_composite(PR, (px, py)); COMP = COMP.convert("RGB")
 LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
