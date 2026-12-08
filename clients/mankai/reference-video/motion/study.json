@@ -96,22 +96,8 @@
    "eio"
   ],
   [
-   "wipe",
-   0.45,
-   14.75,
-   15.0,
-   "eio"
-  ],
-  [
-   "res",
-   6.6,
-   null,
-   null,
-   null
-  ],
-  [
-   "msg",
-   5.2,
+   "ext",
+   15.4,
    null,
    null,
    null

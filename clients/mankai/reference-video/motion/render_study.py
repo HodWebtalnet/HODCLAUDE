@@ -50,7 +50,7 @@ def src_time(t):
 LAND = {"walnut": T0["walnut"] + 0.85, "tea": T0["tea"] + 0.95, "glass": T0["glass"] + 0.6, "plate": T0["plate"] + 0.65,
         "salad": T0["salad"] + 0.6, "shoes": T0["shoes"] + 0.7}
 if "land_src" in CFG:                                                # output time at which each item lands
-    _ts = np.arange(T0["walnut"], T0["wipe"] + 0.4, 1 / 120)
+    _ts = np.arange(T0["walnut"], T0["ext"] - 0.01, 1 / 120)
     _ss = np.array([src_time(x) for x in _ts])
     LAND = {k: float(_ts[np.argmax(_ss >= v)]) for k, v in CFG["land_src"].items()}
 POPS = CFG.get("pops", [])                                           # hard cuts in the source, dissolved over
@@ -125,16 +125,26 @@ def text_layer(t):
             for k, ln in enumerate(T2B):
                 g = k == 2
                 pill(d, ln, f, y0 + 40 + (k + 3) * 92, t2 + 0.9 + k * 0.35, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,))
-    elif t < T0["plate"]:
+    elif t < T0["plate"]:                                            # lower half is still empty cloth here
         f = FH(44)
-        pill(d, "התזונה הים־תיכונית הירוקה כללה", f, 70, T0["walnut"] + 0.15, t)
-        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 150, T0["walnut"] + 0.45, t)
-    elif t < T0["pull"] + 0.7:
-        f = FH(44)
-        pill(d, "לצד הפחתת צריכת בשר.", f, 70, T0["plate"] + 0.1, t)
-        pill(d, "כל הקבוצות שילבו פעילות גופנית.", f, 150, T0["salad"] + 0.1, t)
-    elif t < T0["wipe"] + 0.2:
-        pill(d, "ומה גילו החוקרים?", FH(50), 70, T0["pull"] + 0.95, t)
+        pill(d, "התזונה הים־תיכונית הירוקה כללה", f, 1010, T0["walnut"] + 0.15, t, t_out=T0["plate"] - 0.25)
+        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 1090, T0["walnut"] + 0.45, t, t_out=T0["plate"] - 0.25)
+    elif t < LAND["shoes"]:                                          # top band stays clear above the tea cup
+        pill(d, "לצד הפחתת צריכת בשר.", FH(44), 24, T0["plate"] + 0.05, t, t_out=LAND["shoes"] - 0.25)
+    elif t < T0["ext"]:
+        pill(d, "כל הקבוצות שילבו פעילות גופנית.", FH(44), 24, LAND["shoes"], t)
+    else:                                                            # rising camera: text only where the cloth is free
+        e = T0["ext"]; f = FH(44)
+        pill(d, "כל הקבוצות שילבו פעילות גופנית.", f, 24, -1, t, t_out=e + 1.0)
+        pill(d, "ומה גילו החוקרים?", FH(50), 24, e + 1.4, t, t_out=e + 3.5)
+        res = ["לאחר שישה חודשים, הירידה הגדולה ביותר", "ברמות הכולסטרול הרע (LDL)", "נצפתה בקבוצת התזונה", "הים־תיכונית הירוקה."]
+        for k, (ln, ti) in enumerate(zip(res, [3.9, 4.3, 4.9, 7.0])):
+            g = k == 3
+            pill(d, ln, f, 24 + 74 * k, e + ti, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=e + 10.3)
+        msg = ["המחקר מדגיש את הפוטנציאל", "הטמון בשינוי הרגלי התזונה", "ואורח החיים לשיפור", "מדדי בריאות הלב."]
+        for k, ln in enumerate(msg):
+            g = k == 3
+            pill(d, ln, f, 24 + 74 * k, e + 10.6 + 0.2 * k, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,))
     return L
 # ---- green typography cards (result / message) ----
 CARDS = {"res": [("לאחר שישה חודשים,", 0), ("הירידה הגדולה ביותר", 1), ("ברמות הכולסטרול הרע (LDL)", 0),
@@ -188,6 +198,14 @@ def end_card(t):
     disclaimer(d, t, T0["end"] + 0.7, (220, 235, 220), (0, 0, 0, 0))
     return im
 
+# ---- rising-camera extension shot (pre-interpolated to 30 fps) ----
+EXT = sys.argv[6] if len(sys.argv) > 6 else None
+_xp = subprocess.Popen(["ffmpeg", "-v", "error", "-i", EXT, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE) if EXT else None
+_xl = [None]
+def ext_frame():
+    b = _xp.stdout.read(W * H * 3)
+    if len(b) == W * H * 3: _xl[0] = Image.fromarray(np.frombuffer(b, np.uint8).reshape(H, W, 3))
+    return _xl[0]
 # ---- render ----
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                         "-vf", "unsharp=5:5:0.6", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", OUT], stdin=subprocess.PIPE)
@@ -206,8 +224,8 @@ for i in range(N):
         else: base = crop_zoom(EMPTY, z).convert("RGBA")
     elif s[0] == "end":
         base = end_card(t)
-    elif s[0] in CARDS:
-        base = card(t, s[0])
+    elif s[0] == "ext":
+        base = ext_frame().convert("RGBA")
     else:
         st = src_time(t); dt = abs(st - prev); prev = st
         z = zoom(t); base = crop_zoom(frame_at(st, dt), z, 0.5, CY).convert("RGBA")
@@ -215,7 +233,9 @@ for i in range(N):
             base = Image.blend(base, crop_zoom(EMPTY, 1.35).convert("RGBA"), max(0.0, 1 - eio((t - T0["walnut"]) / 0.35)))
         if False:
             pass
-        base.alpha_composite(lines_layer(t, z))
+        LL = lines_layer(t, z); fo = 1 - eio((t - (T0["ext"] - 0.6)) / 0.5) if "ext" in T0 else 1
+        if fo < 1: LL.putalpha(LL.getchannel("A").point(lambda v: int(v * fo)))
+        base.alpha_composite(LL)
         if s[0] == "wipe":                                                   # green circle wipe from the glass
             r = int(1500 * eio(u)); gx, gy = to_out(P["glass"], z)
             m = Image.new("L", (W, H)); ImageDraw.Draw(m).ellipse([gx - r, gy - r, gx + r, gy + r], fill=255)
@@ -223,6 +243,6 @@ for i in range(N):
     if s[0] not in ("end", "res", "msg"): base.alpha_composite(text_layer(t))
     enc.stdin.write(base.convert("RGB").tobytes())
 enc.stdin.close(); enc.wait()
-ev = {"total": round(TOTAL, 2), "whip": round(T0["walnut"] - 0.3, 2), "wipe": round(T0["wipe"], 2), "end": round(T0["end"], 2),
+ev = {"total": round(TOTAL, 2), "whip": round(T0["walnut"] - 0.3, 2), "ext": round(T0.get("ext", 0), 2), "end": round(T0["end"], 2),
       "skips": [round(T0["skip"], 2), round(T0["plate"] - 0.3, 2)], "lands": {k: round(v, 2) for k, v in LAND.items()}}
 print(ev)
