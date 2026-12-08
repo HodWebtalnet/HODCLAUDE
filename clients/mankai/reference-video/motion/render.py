@@ -56,12 +56,13 @@ if "land_src" in CFG:                                                # output ti
 POPS = CFG.get("pops", [])                                           # hard cuts in the source, dissolved over
 
 # ---- camera zoom ----
+Z0, ZP, ZS = CFG.get("zoom", [1.12, 0.06, 1.3]); CY = CFG.get("cy", 0.5)   # CY: vertical anchor of the push-in (0 = top)
 def zoom(t):
     if t < T0["walnut"]: return 1.0
-    zp = 1.12 + 0.06 * eio((t - T0["walnut"]) / (T0["pull"] - T0["walnut"]))          # slow steady push-in
-    if t < T0["walnut"] + 0.6: zp = 1.3 - (1.3 - zp) * eio((t - T0["walnut"]) / 0.6)   # soft settle after intro
+    zp = Z0 + ZP * eio((t - T0["walnut"]) / (T0["pull"] - T0["walnut"]))          # slow steady push-in
+    if t < T0["walnut"] + 0.6: zp = ZS - (ZS - zp) * eio((t - T0["walnut"]) / 0.6)   # soft settle after intro
     z = zp
-    if t >= T0["pull"]: z = 1.18 - 0.18 * eio((t - T0["pull"]) / 2.0)
+    if t >= T0["pull"]: z = 1 + (Z0 + ZP - 1) * (1 - eio((t - T0["pull"]) / 2.0))
     return z
 
 # ---- source reader (monotonic) ----
@@ -137,7 +138,7 @@ def disclaimer(d, t, t_in, fg, bg):
 P = {k: tuple(v) for k, v in CFG.get("points", {"walnut": (138, 205), "tea": (352, 195), "glass": (98, 358), "plate": (298, 425), "salad": (140, 625), "shoes": (350, 700)}).items()}
 E = [("walnut", "tea"), ("walnut", "glass"), ("tea", "plate"), ("glass", "plate"), ("glass", "salad"), ("plate", "salad"), ("plate", "shoes"), ("salad", "shoes")]
 def to_out(p, z):
-    cw, ch = SW / z, SH / z; x0, y0 = (SW - cw) / 2, (SH - ch) / 2
+    cw, ch = SW / z, SH / z; x0, y0 = (SW - cw) / 2, min(max(CY * SH - ch / 2, 0), SH - ch)
     return ((p[0] - x0) * W / cw, (p[1] - y0) * H / ch)
 def lines_layer(t, z):
     L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); t1 = T0["pull"] + 1.0
@@ -188,7 +189,7 @@ for i in range(N):
         base = end_card(t)
     else:
         st = src_time(t); dt = abs(st - prev); prev = st
-        z = zoom(t); base = crop_zoom(frame_at(st, dt), z).convert("RGBA")
+        z = zoom(t); base = crop_zoom(frame_at(st, dt), z, 0.5, CY).convert("RGBA")
         if t < T0["walnut"] + 0.35:
             base = Image.blend(base, crop_zoom(EMPTY, 1.35).convert("RGBA"), max(0.0, 1 - eio((t - T0["walnut"]) / 0.35)))
         if False:
