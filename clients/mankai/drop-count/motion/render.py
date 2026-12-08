@@ -35,7 +35,7 @@ def src_time(t):
     h00, h10, h01, h11 = 2*x**3 - 3*x**2 + 1, x**3 - 2*x**2 + x, -2*x**3 + 3*x**2, x**3 - x**2
     return float(h00 * KY[i] + h10 * h * _m[i] + h01 * KY[i + 1] + h11 * h * _m[i + 1])
 ITEMS = ["tomato", "hummus", "parsley", "walnut", "oats", "turmeric", "spoon"]
-_ts = np.arange(T0["tomato"], T0["mosaic"] + 0.01, 1 / 120); _ss = np.array([src_time(x) for x in _ts])
+_ts = np.arange(T0["tomato"], T0["mosaic"] - 0.001, 1 / 120); _ss = np.array([src_time(x) for x in _ts])
 LAND = {k: float(_ts[np.argmax(_ss >= CFG["land_src"][k])]) for k in ITEMS}
 P = {k: tuple(v) for k, v in CFG["points"].items()}
 Z0, ZP, ZS = CFG.get("zoom", [1.06, 0.04, 1.2]); CY = CFG.get("cy", 0.0)
@@ -52,17 +52,19 @@ class Reader:
         return s.buf.get(min(i, s.n), s.buf[max(s.buf)])
 R = Reader()
 POPS = CFG.get("pops", [])                                          # hard cuts in the source -> soft dissolve
-RC = CFG.get("recolor")                                             # deep-green powder in the spoon
-if RC:
-    _yy, _xx = np.mgrid[0:SH, 0:SW]
-    _ell = np.clip((1 - np.hypot((_xx - RC["c"][0]) / RC["r"][0], (_yy - RC["c"][1]) / RC["r"][1])) * 8, 0, 1).astype(np.float32)
-    _TG = np.array(RC["rgb"], np.float32)
+GR = CFG.get("grade")                                               # olive/yellow -> deep Mankai green in the hero shot
 def recolor(img, st):
-    if not RC or st < RC["t0"]: return img
-    a = np.asarray(img).astype(np.float32); lum = a @ np.array([0.3, 0.59, 0.11], np.float32)
-    m = (_ell * np.clip((150 - lum) / 25, 0, 1) * min(1, (st - RC["t0"]) / 0.15))[..., None]
-    col = np.clip(_TG * (lum / RC["lum_ref"])[..., None], 0, 255)
-    return Image.fromarray((a * (1 - m) + col * m).astype(np.uint8))
+    if not GR or st < GR["t0"]: return img
+    a = np.asarray(img).astype(np.float32) / 255; r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mx = a.max(-1); mn = a.min(-1); c = mx - mn + 1e-6
+    h = np.where(mx == r, ((g - b) / c) % 6, np.where(mx == g, (b - r) / c + 2, (r - g) / c + 4)) * 60
+    sat = c / (mx + 1e-6)
+    m = np.clip((h - GR["hue"][0]) / 8, 0, 1) * np.clip((GR["hue"][1] - h) / 8, 0, 1) * np.clip((sat - 0.12) / 0.1, 0, 1)
+    v = mx * GR["v"]; s2 = np.clip(sat * 1.15, 0, 1); hh = GR["to_hue"] / 60
+    x = v * s2 * (1 - abs(hh % 2 - 1)); cc = v * s2; base = v - cc               # hue fixed in the 60-120 sector
+    col = np.stack([base + x, base + cc, base + 0 * x], -1) if 1 <= hh < 2 else np.stack([base + cc, base + x, base], -1)
+    out = a * (1 - m[..., None]) + col * m[..., None]
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
 def frame_at(st, dt):
     for pt in POPS:
         w = 0.2
@@ -123,7 +125,7 @@ def counter(d, L, t):
 STILLS = {}
 def grab(st):
     b = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(st), "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    return Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).resize((W, H), Image.LANCZOS)
+    return recolor(Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)), st).resize((W, H), Image.LANCZOS)
 def mosaic(t):
     if not STILLS:
         for k, n in enumerate(ITEMS): STILLS[n] = grab(CFG["stills"][n])
