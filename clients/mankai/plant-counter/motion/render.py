@@ -1,0 +1,148 @@
+# "Plant counter" reel renderer. Usage: python3 -I render.py <raw60.mp4> <fonts_dir> <logo.png> <out.mp4> <cfg.json>
+# Text standard follows ../reference-video/STYLE.md (pill sizes, line pitch, end-card spacing).
+import sys, json, math, subprocess, numpy as np
+from PIL import Image, ImageDraw, ImageFont
+SRC, FD, LOGO, OUT, CF = sys.argv[1:6]; CFG = json.load(open(CF))
+SW, SH = CFG["src_size"]; SFPS = 60
+W, H, FPS = 720, 1280, 30
+GREEN, LIME, WHITE = (0, 67, 18), (192, 249, 110), (255, 255, 255)
+FH = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
+def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3
+def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
+EASE = {"eo": eo, "eio": eio, None: None}
+SEG = [(n, d, a, b, EASE[e]) for n, d, a, b, e in CFG["seg"]]
+T0 = {}; t = 0
+for s in SEG: T0.setdefault(s[0], t); t += s[1]
+TOTAL = t
+def seg_at(t):
+    a = 0
+    for s in SEG:
+        if t < a + s[1]: return s, (t - a) / s[1], a
+        a += s[1]
+    return SEG[-1], 1.0, a - SEG[-1][1]
+KX, KY = [], []; _a = 0
+for _s in SEG:
+    if _s[2] is not None:
+        if not KX: KX.append(_a); KY.append(_s[2])
+        KX.append(_a + _s[1]); KY.append(_s[3])
+    _a += _s[1]
+KX, KY = np.array(KX), np.array(KY); _d = np.diff(KY) / np.diff(KX)
+_m = np.concatenate([[_d[0]], [(0 if a * b <= 0 else 2 / (1 / a + 1 / b)) for a, b in zip(_d[:-1], _d[1:])], [_d[-1]]])
+def src_time(t):
+    s, u, _ = seg_at(t)
+    if s[2] is None: return None
+    i = min(max(np.searchsorted(KX, t) - 1, 0), len(KX) - 2); h = KX[i + 1] - KX[i]; x = (t - KX[i]) / h
+    h00, h10, h01, h11 = 2*x**3 - 3*x**2 + 1, x**3 - 2*x**2 + x, -2*x**3 + 3*x**2, x**3 - x**2
+    return float(h00 * KY[i] + h10 * h * _m[i] + h01 * KY[i + 1] + h11 * h * _m[i + 1])
+ITEMS = ["tomato", "hummus", "parsley", "walnut", "oats", "turmeric", "spoon"]
+_ts = np.arange(T0["tomato"], T0["pull"] + 0.01, 1 / 120); _ss = np.array([src_time(x) for x in _ts])
+LAND = {k: float(_ts[np.argmax(_ss >= CFG["land_src"][k])]) for k in ITEMS}
+P = {k: tuple(v) for k, v in CFG["points"].items()}
+Z0, ZP, ZS = CFG.get("zoom", [1.06, 0.04, 1.2]); CY = CFG.get("cy", 0.0)
+def zoom(t):
+    zp = Z0 + ZP * eio((t - T0["tomato"]) / (T0["pull"] - T0["tomato"]))
+    if t < T0["tomato"] + 0.6: zp = ZS - (ZS - zp) * eio((t - T0["tomato"]) / 0.6)
+    if t >= T0["pull"]: zp = 1 + (Z0 + ZP - 1) * (1 - eio((t - T0["pull"]) / 1.8))
+    return zp
+class Reader:
+    def __init__(s): s.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", SRC, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE); s.buf = {}; s.n = -1
+    def get(s, i):
+        while s.n < i:
+            b = s.p.stdout.read(SW * SH * 3)
+            if not b: break
+            s.n += 1; s.buf[s.n] = np.frombuffer(b, np.uint8).reshape(SH, SW, 3)
+            for k in [k for k in s.buf if k < s.n - 40]: del s.buf[k]
+        return s.buf.get(min(i, s.n), s.buf[max(s.buf)])
+R = Reader()
+def frame_at(st, dt):
+    i = int(round(st * SFPS)); n = int(min(8, max(1, round(dt * SFPS))))
+    return Image.fromarray(np.mean([R.get(max(0, i - k)).astype(np.float32) for k in range(n)], 0).astype(np.uint8))
+def crop_zoom(img, z, cy=0.5):
+    z = max(z, 1.0); w, h = img.size; cw, ch = w / z, h / z
+    x0 = (w - cw) / 2; y0 = min(max(cy * h - ch / 2, 0), h - ch)
+    return img.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
+def to_out(p, z):
+    cw, ch = SW / z, SH / z; x0, y0 = (SW - cw) / 2, min(max(CY * SH - ch / 2, 0), SH - ch)
+    return ((p[0] - x0) * W / cw, (p[1] - y0) * H / ch)
+# ---- text (STYLE.md) ----
+def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(22, 12)):
+    a = eo((t - t_in) / 0.28)
+    if a <= 0: return
+    dy = int(12 * (1 - a)); bb = d.textbbox((0, 0), txt, font=font, direction="rtl", language="he"); tw = bb[2] - bb[0]
+    ph = int(font.size * 1.05) + 2 * pad[1]; x = (W - tw) // 2; top = y + dy; cy = top + ph / 2
+    if bg[3] > 0: d.rounded_rectangle([x - pad[0], top, x + tw + pad[0], top + ph], radius=ph // 2, fill=bg[:3] + (int(bg[3] * a),))
+    d.text((x - bb[0], cy - (bb[1] + bb[3]) / 2), txt, font=font, fill=fg + (int(255 * a),), direction="rtl", language="he")
+def build(d, f, y, steps, t):
+    cur = None
+    for k, (key, txt) in enumerate(steps):
+        if t >= LAND[key] - 0.15: cur = (LAND[key] - 0.15, txt)
+    if cur: pill(d, cur[1], f, y, cur[0], t)
+def text_layer(t):
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
+    if t < T0["tomato"] + 0.1:
+        for k, ln in enumerate(["בלי לבדוק,", "כמה צמחים שונים", "אכלתם השבוע?"]): pill(d, ln, FH(50), 470 + k * 92, 0.15 + k * 0.18, t)
+    elif t < T0["spoon"]:
+        f = FH(44)
+        build(d, f, 70, [("tomato", "עגבנייה,"), ("hummus", "עגבנייה, חומוס,"), ("parsley", "עגבנייה, חומוס, פטרוזיליה.")], t)
+        build(d, f, 150, [("walnut", "אגוזים,"), ("oats", "אגוזים, שיבולת שועל,"), ("turmeric", "אגוזים, שיבולת שועל, כורכום.")], t)
+    elif t < T0["pull"]:
+        pill(d, "ועוד צמח אחד", FH(44), 70, T0["spoon"] + 0.1, t); pill(d, "שנכנס בכפית.", FH(44), 150, T0["spoon"] + 0.4, t)
+    elif t < T0["wipe"]:
+        pill(d, "כמה יצא לכם?", FH(44), 70, T0["pull"] + 0.15, t); pill(d, "כתבו בתגובות.", FH(44), 150, T0["pull"] + 0.45, t)
+    return L
+# ---- counter badge (top-right) ----
+CX, CYB, CR = W - 62, 105, 40
+def counter(d, L, t):
+    n = sum(1 for k in ITEMS if t >= LAND[k]); last = max([LAND[k] for k in ITEMS if t >= LAND[k]], default=-9)
+    u = (t - last) / 0.3; bump = 1 + 0.08 * math.sin(math.pi * min(max(u, 0), 1))
+    r = CR * bump; d.ellipse([CX - r, CYB - r, CX + r, CYB + r], fill=GREEN + (255,), outline=LIME + (255,), width=3)
+    lay = Image.new("RGBA", (W, H)); dl = ImageDraw.Draw(lay); f = FH(46)
+    def digit(s, dy, a):
+        bb = dl.textbbox((0, 0), s, font=f); dl.text((CX - (bb[0] + bb[2]) / 2, CYB - (bb[1] + bb[3]) / 2 + dy), s, font=f, fill=LIME + (int(255 * a),))
+    if u < 1 and n > 0:
+        e = eo(u); digit(str(n - 1), -26 * e, 1 - e); digit(str(n), 26 * (1 - e), e)
+    else: digit(str(n), 0, 1)
+    m = Image.new("L", (W, H)); ImageDraw.Draw(m).ellipse([CX - r + 3, CYB - r + 3, CX + r - 3, CYB + r - 3], fill=255)
+    L.paste(lay, (0, 0), Image.composite(lay.getchannel("A"), Image.new("L", (W, H)), m))
+# ---- numbered dots on the payoff ----
+def dots(d, t, z):
+    t1 = T0["pull"] + 0.6; f = FH(22)
+    for k, n in enumerate(ITEMS):
+        u = eo((t - t1 - k * 0.14) / 0.3)
+        if u <= 0: continue
+        x, y = to_out(P[n], z); r = 18 * u
+        d.ellipse([x - r, y - r, x + r, y + r], fill=LIME + (255,), outline=GREEN + (255,), width=3)
+        if u > 0.6: bb = d.textbbox((0, 0), str(k + 1), font=f); d.text((x - (bb[0] + bb[2]) / 2, y - (bb[1] + bb[3]) / 2), str(k + 1), font=f, fill=GREEN + (255,))
+# ---- end card ----
+LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
+def end_card(t):
+    u = t - T0["end"]; im = Image.new("RGBA", (W, H), GREEN + (255,)); d = ImageDraw.Draw(im)
+    s = 0.9 + 0.1 * eo(u / 0.6); lw = int(460 * s); lh = int(LG.height * lw / LG.width)
+    lg = LG.resize((lw, max(lh, 1)), Image.LANCZOS); lg.putalpha(lg.getchannel("A").point(lambda v: int(v * eo(u / 0.5))))
+    im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2)); f = FH(62)
+    pill(d, "כמה צמחים", f, 524, T0["end"] + 0.35, t, fg=WHITE, bg=(0, 0, 0, 0))
+    pill(d, "נכנסים לכם לשבוע?", f, 590, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    return im
+# ---- render ----
+b = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(CFG.get("empty_t", 0.5)), "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3))
+enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                        "-vf", "unsharp=5:5:0.5", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", OUT], stdin=subprocess.PIPE)
+prev = 0.0
+for i in range(int(round(TOTAL * FPS))):
+    t = i / FPS; s, u, a = seg_at(t)
+    if s[0] == "intro": base = crop_zoom(EMPTY, ZS + 0.03 * (1 - t / T0["tomato"]), CY).convert("RGBA")
+    elif s[0] == "end": base = end_card(t)
+    else:
+        st = src_time(t); dt = abs(st - prev); prev = st; z = zoom(t)
+        base = crop_zoom(frame_at(st, dt), z, CY).convert("RGBA")
+        d = ImageDraw.Draw(base); dots(d, t, z)
+        if s[0] == "wipe":
+            r = int(1500 * eio(u)); gx, gy = to_out(P["spoon"], z)
+            m = Image.new("L", (W, H)); ImageDraw.Draw(m).ellipse([gx - r, gy - r, gx + r, gy + r], fill=255)
+            base.paste(Image.new("RGBA", (W, H), GREEN + (255,)), (0, 0), m)
+    if s[0] not in ("end", "wipe"):
+        base.alpha_composite(text_layer(t)); counter(ImageDraw.Draw(base), base, t)
+    enc.stdin.write(base.convert("RGB").tobytes())
+enc.stdin.close(); enc.wait()
+print(json.dumps({"total": round(TOTAL, 2), "land": {k: round(v, 2) for k, v in LAND.items()}, "end": round(T0["end"], 2)}))
