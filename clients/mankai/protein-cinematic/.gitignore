@@ -3,3 +3,6 @@ shots/*.mp4
 *.wav
 oner/*.mp4
 oner/*.wav
+pano/*.mp4
+pano/*.wav
+pano/*.jpg
