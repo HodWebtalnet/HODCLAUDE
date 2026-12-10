@@ -137,17 +137,17 @@ def text_layer(t):
     L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
     if t < T0["walnut"]:                                             # opening glass shot: title on screen from frame one
         to = T0["walnut"] - 0.5
-        pill(d, T1[0], FH(54), 70, 0.0, t + 1, t_out=to)
-        pill(d, T1[1], FS(40), 150, 0.0, t + 1, t_out=to)
-        t2 = INTRO_A; y0 = 262; fb = FS(38)
-        for k, ln in enumerate(T2): pill(d, ln, fb, y0 + k * 68, t2 + k * 0.18, t, t_out=to)
+        pill(d, T1[0], ImageFont.truetype(f"{FD}/SimonaPro-Black.ttf", 54), 70, 0.0, t + 1, t_out=to)
+        pill(d, T1[1], FS(40), 70 + 81 + 14, 0.0, t + 1, t_out=to)
+        t2 = INTRO_A; y0 = 272; fb = FS(38)
+        for k, ln in enumerate(T2): pill(d, ln, fb, y0 + k * 78, t2 + k * 0.18, t, t_out=to)
         for k, ln in enumerate(T2B):
             g = k == 2
-            pill(d, ln, fb, y0 + 28 + (k + 3) * 68, t2 + 0.9 + k * 0.35, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=to)
+            pill(d, ln, fb, y0 + 22 + (k + 3) * 78, t2 + 0.9 + k * 0.35, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=to)
     elif t < T0["salad"]:                                            # lower band is still empty cloth here
         f = fit("התזונה הים־תיכונית הירוקה כללה")
         pill(d, "התזונה הים־תיכונית הירוקה כללה", f, 1010, T0["walnut"] + 0.25, t, t_out=T0["salad"] - 0.3)
-        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 1084, LAND["glass"] + 0.05, t, t_out=T0["salad"] - 0.3)
+        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 1090, LAND["glass"] + 0.05, t, t_out=T0["salad"] - 0.3)
     elif t < LAND["shoes"]:                                          # top band stays clear above the tea cup
         pill(d, "לצד הפחתת צריכת בשר.", FS(40), 24, T0["salad"] + 0.05, t, t_out=LAND["shoes"] - 0.25)
     elif t < T0["ext"]:
@@ -159,11 +159,11 @@ def text_layer(t):
         res = ["לאחר שישה חודשים, הירידה הגדולה ביותר", "ברמות הכולסטרול הרע (LDL)", "נצפתה בקבוצת התזונה", "הים־תיכונית הירוקה."]
         for k, (ln, ti) in enumerate(zip(res, [3.9, 4.3, 4.9, 7.0])):
             g = k == 3
-            pill(d, ln, f, 24 + 74 * k, e + ti, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=e + 10.3)
+            pill(d, ln, f, 24 + 80 * k, e + ti, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=e + 10.3)
         msg = ["המחקר מדגיש את הפוטנציאל", "הטמון בשינוי הרגלי התזונה", "ואורח החיים", "לשיפור מדדי בריאות הלב."]
         for k, ln in enumerate(msg):
             g = k == 3
-            pill(d, ln, f, 24 + 74 * k, e + 10.6 + 0.2 * k, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,))
+            pill(d, ln, f, 24 + 80 * k, e + 10.6 + 0.2 * k, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,))
     return L
 # ---- green typography cards (result / message) ----
 CARDS = {"res": [("לאחר שישה חודשים,", 0), ("הירידה הגדולה ביותר", 1), ("ברמות הכולסטרול הרע (LDL)", 0),
