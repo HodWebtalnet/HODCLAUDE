@@ -202,7 +202,14 @@ def to_out(p, z):
     return ((p[0] - x0) * W / cw, (p[1] - y0) * H / ch)
 TRK = json.load(open(CFG["ext_track"])) if "ext_track" in CFG else None
 ZX = CFG.get("ext_zoom", 0.08)                                       # gentle extra push in the rising shot (keeps the top band free)
-def zx(tr): return 1 + ZX * eio(tr / 9.0)
+def zx(tr): return 1 + ZX * eio(tr / 9.0)                          # tr = clip time
+# time remap of the rising shot: starts at real speed (continuous with the pull), eases up to (1+amp)x, eases back
+_amp, _ri, _ro0, _ro1 = CFG.get("ext_speed", [0.0, 1.0, 3.0, 4.0])
+_TAU = np.arange(0, 60, 1 / 600)
+_RATE = 1 + _amp * np.array([eio(x / _ri) * (1 - eio((x - _ro0) / (_ro1 - _ro0))) for x in _TAU])
+_CT = np.concatenate([[0], np.cumsum(_RATE[:-1]) / 600])
+def clip_t(tau): return float(np.interp(tau, _TAU, _CT))
+def out_t(c): return float(np.interp(c, _CT, _TAU))
 def ext_pt(p, k, z):                                                 # source point -> output, through the tracked camera rise
     s_, tx, ty = TRK[min(k, len(TRK) - 1)]
     x, y = p[0] * W / SW * s_ + tx, p[1] * H / SH * s_ + ty
@@ -241,6 +248,8 @@ if TRK:
     ys = [140 + 56 + 11 + k * STEP for k in range(3)]; EXT_T["res_y"] = ys; prev = EXT_T["title"] + 0.25; EXT_T["res"] = []
     for k, ln in enumerate(RES):
         prev = max(prev + 0.35, _clear_time(*_pill_box(ln, FBODY, ys[k]))); EXT_T["res"].append(prev)
+    EXT_T["clip"] = dict(title=EXT_T["title"], res=list(EXT_T["res"]))
+    EXT_T["title"] = out_t(EXT_T["title"]); EXT_T["res"] = [out_t(x) for x in EXT_T["res"]]
     EXT_T["msg"] = EXT_T["res"][-1] + CFG.get("res_hold", 3.0)
     print("ext text times", EXT_T)
 
@@ -298,10 +307,18 @@ def end_card(t):
 EXT = sys.argv[6] if len(sys.argv) > 6 else None
 _xp = subprocess.Popen(["ffmpeg", "-v", "error", "-i", EXT, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE) if EXT else None
 _xl = [None]
-def ext_frame():
-    b = _xp.stdout.read(W * H * 3)
-    if len(b) == W * H * 3: _xl[0] = Image.fromarray(np.frombuffer(b, np.uint8).reshape(H, W, 3))
-    return _xl[0]
+_xb = {}
+def _xget(i):
+    while (max(_xb) if _xb else -1) < i:
+        b = _xp.stdout.read(W * H * 3)
+        if len(b) < W * H * 3: break
+        n = (max(_xb) if _xb else -1) + 1; _xb[n] = np.frombuffer(b, np.uint8).reshape(H, W, 3)
+        for q in [q for q in _xb if q < n - 4]: del _xb[q]
+    return _xb.get(i, _xb[max(_xb)])
+def ext_frame(cf):                                                   # fractional clip frame -> blended image
+    i0 = int(math.floor(cf)); u = cf - i0
+    a = _xget(i0).astype(np.float32); b = _xget(i0 + 1).astype(np.float32)
+    return Image.fromarray((a * (1 - u) + b * u).astype(np.uint8))
 # ---- render ----
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                         "-vf", "unsharp=5:5:0.6", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", OUT], stdin=subprocess.PIPE)
@@ -325,8 +342,8 @@ for i in range(N):
     elif s[0] == "end":
         base = end_card(t)
     elif s[0] == "ext":
-        k = int(round((t - T0["ext"]) * FPS)); z = zx(t - T0["ext"])
-        base = crop_zoom(ext_frame(), z, 0.5, 0.0).convert("RGBA")
+        ct = clip_t(t - T0["ext"]); cf = ct * FPS; k = int(round(cf)); z = zx(ct)
+        base = crop_zoom(ext_frame(cf), z, 0.5, 0.0).convert("RGBA")
         base.alpha_composite(lines_layer(t, k, z))
     else:
         st = src_time(t); dt = abs(st - prev); prev = st
