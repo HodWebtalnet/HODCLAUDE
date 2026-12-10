@@ -205,10 +205,11 @@ def lines_layer(t, z):
 
 # ---- small item labels: dot on the item, thin line in the text colour, label fades in with the copy ----
 LBL = [("glass", "מנקאי", (240, 690), "u", "glass", 0.2), ("tea", "תה ירוק", (585, 205), "l", "glass", 0.55),
-       ("walnut", "אגוזי מלך", (270, 405), "l", "glass", 0.9), ("shoes", "פעילות גופנית", (470, 1475), "l", "shoes", 0.3)]
+       ("walnut", "אגוזי מלך", (270, 405), "l", "glass", 0.9), ("shoes", "פעילות גופנית", (470, 1560), "l", "shoes", 0.1)]
 LBL = CFG.get("labels", LBL)
 def labels_layer(t, z):
-    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); f = FS(30); t_out = T0["pull"] + 0.4
+    TX = []
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); f = FS(30); t_out = T0["pull"] + 0.55
     for item, txt, anc, side, cue, dt in LBL:
         t_in = LAND[cue] + dt
         fo = 1 - eio((t - t_out) / 0.35)
@@ -226,7 +227,12 @@ def labels_layer(t, z):
         if side == "l": x = ax - g - tw
         elif side == "r": x = ax + g
         else: x = ax - tw / 2; cy -= (bb[3] - bb[1]) / 2 + g
-        d.text((x - bb[0], cy + 6 * (1 - u_tx)), txt, font=f, fill=GREEN + (int(255 * u_tx),), direction="rtl", language="he")
+        tx = (x - bb[0], cy + 6 * (1 - u_tx)); TX.append((tx, txt, u_tx))
+        d.text(tx, txt, font=f, fill=GREEN + (int(255 * u_tx),), direction="rtl", language="he")
+    if TX:                                                           # soft light halo under the words (legible on shadows)
+        G = Image.new("RGBA", (W, H)); gd = ImageDraw.Draw(G)
+        for tx, txt, u in TX: gd.text(tx, txt, font=f, fill=(250, 246, 238, int(200 * u)), direction="rtl", language="he", stroke_width=5, stroke_fill=(250, 246, 238, int(200 * u)))
+        G = G.filter(ImageFilter.GaussianBlur(5)); G.alpha_composite(L); L = G
     return L
 
 # ---- end card ----
