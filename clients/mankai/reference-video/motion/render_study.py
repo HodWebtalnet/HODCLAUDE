@@ -117,7 +117,7 @@ def crop_zoom(img, z, cx=0.5, cy=0.5):
     return img.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
 
 # ---- text ----
-def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(22, 12), t_out=None):
+def pill(d, txt, font, y, t_in, t, fg=GREEN, bg=(255, 255, 255, 235), pad=(22, 10), t_out=None):
     a = eo((t - t_in) / 0.28)
     if t_out is not None: a *= 1 - eio((t - t_out) / 0.25)
     if a <= 0: return
@@ -133,38 +133,50 @@ T1 = ["כולסטרול גבוה?", "מה תזונה יכולה לשנות?"]
 T2 = ["במחקר הבינלאומי DIRECT-PLUS", "השוו החוקרים בין", "שלוש גישות תזונתיות:"]
 T2B = ["• תזונה בריאה", "• תזונה ים־תיכונית", "• תזונה ים־תיכונית ירוקה"]
 INTRO_A = CFG.get("intro_a", 3.4)                                    # T1 hold, then T2 on the same table shot
+# type standard (720x1280, copied from the client's reference frames): body pills Simona Bold 29 (capsule 50, gap 11),
+# opening title Simona Bold 40 (capsule 62, gap 10), headline Simona Black 35, item labels Simona Bold 25.
+# Safe zone for Reels/TikTok UI: nothing above y=140 or below y=990.
+FT, FBODY, FHEAD = FS(40), FS(29), ImageFont.truetype(f"{FD}/SimonaPro-Black.ttf", 35)
+STEP = 61
+WHITE_PILL, GREEN_PILL = (255, 255, 255, 240), GREEN + (240,)
+def bp(d, ln, y, t_in, t, t_out=None, hi=False, font=None):
+    pill(d, ln, font or FBODY, y, t_in, t, fg=LIME if hi else GREEN, bg=GREEN_PILL if hi else WHITE_PILL, t_out=t_out)
+RES = ["לאחר שישה חודשים, הירידה הגדולה ביותר", "ברמות הכולסטרול הרע (LDL) נצפתה", "בקבוצת התזונה הים־תיכונית הירוקה."]
+MSG = ["המחקר מדגיש את הפוטנציאל", "הטמון בשינוי הרגלי התזונה", "ואורח החיים", "לשיפור מדדי בריאות הלב."]
+EXT_T = {}                                                           # filled after tracking is loaded
 def text_layer(t):
     L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
     if t < T0["walnut"]:                                             # opening glass shot: title on screen from frame one
         to = T0["walnut"] - 0.5
-        pill(d, T1[0], ImageFont.truetype(f"{FD}/SimonaPro-Black.ttf", 54), 70, 0.0, t + 1, t_out=to)
-        pill(d, T1[1], FS(40), 70 + 81 + 14, 0.0, t + 1, t_out=to)
-        t2 = INTRO_A; y0 = 272; fb = FS(38)
-        for k, ln in enumerate(T2): pill(d, ln, fb, y0 + k * 78, t2 + k * 0.18, t, t_out=to)
-        for k, ln in enumerate(T2B):
-            g = k == 2
-            pill(d, ln, fb, y0 + 22 + (k + 3) * 78, t2 + 0.9 + k * 0.35, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=to)
-    elif t < T0["salad"]:                                            # lower band is still empty cloth here
-        f = fit("התזונה הים־תיכונית הירוקה כללה")
-        pill(d, "התזונה הים־תיכונית הירוקה כללה", f, 1010, T0["walnut"] + 0.25, t, t_out=T0["salad"] - 0.3)
-        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 1090, LAND["glass"] + 0.05, t, t_out=T0["salad"] - 0.3)
-    elif t < LAND["shoes"]:                                          # top band stays clear above the tea cup
-        pill(d, "לצד הפחתת צריכת בשר.", FS(40), 24, T0["salad"] + 0.05, t, t_out=LAND["shoes"] - 0.25)
-    elif t < T0["ext"]:
-        pill(d, "כל הקבוצות שילבו פעילות גופנית.", fit("כל הקבוצות שילבו פעילות גופנית."), 24, LAND["shoes"], t)
-    else:                                                            # rising camera: text only where the cloth is free
-        e = T0["ext"]; f = fit("לאחר שישה חודשים, הירידה הגדולה ביותר")
-        pill(d, "כל הקבוצות שילבו פעילות גופנית.", fit("כל הקבוצות שילבו פעילות גופנית."), 24, -1, t, t_out=e + 1.0)
-        pill(d, "ומה גילו החוקרים?", FH(50), 24, e + 1.4, t, t_out=e + 3.5)
-        res = ["לאחר שישה חודשים, הירידה הגדולה ביותר", "ברמות הכולסטרול הרע (LDL)", "נצפתה בקבוצת התזונה", "הים־תיכונית הירוקה."]
-        for k, (ln, ti) in enumerate(zip(res, [3.9, 4.3, 4.9, 7.0])):
-            g = k == 3
-            pill(d, ln, f, 24 + 80 * k, e + ti, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=e + 10.3)
-        msg = ["המחקר מדגיש את הפוטנציאל", "הטמון בשינוי הרגלי התזונה", "ואורח החיים", "לשיפור מדדי בריאות הלב."]
-        for k, ln in enumerate(msg):
-            g = k == 3
-            pill(d, ln, f, 24 + 80 * k, e + 10.6 + 0.2 * k, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,))
+        pill(d, T1[0], FT, 374, 0.0, t + 1, t_out=INTRO_A)
+        pill(d, T1[1], FT, 446, 0.0, t + 1, t_out=INTRO_A)
+        t2 = INTRO_A + 0.35; y0 = 300
+        for k, ln in enumerate(T2): bp(d, ln, y0 + k * STEP, t2 + k * 0.18, t, t_out=to)
+        for k, ln in enumerate(T2B): bp(d, ln, y0 + 14 + (k + 3) * STEP, t2 + 0.9 + k * 0.35, t, t_out=to, hi=k == 2)
+    elif t < T0["salad"]:                                            # lower band (inside the safe zone) is empty cloth here
+        to = T0["salad"] - 0.3
+        bp(d, "התזונה הים־תיכונית הירוקה כללה", 800, T0["walnut"] + 0.25, t, t_out=to)
+        bp(d, "מנקאי, תה ירוק ואגוזי מלך,", 800 + STEP, LAND["glass"] + 0.05, t, t_out=to)
+        bp(d, "לצד הפחתת צריכת בשר.", 800 + 2 * STEP, LAND["plate"] + 0.1, t, t_out=to)
+    elif t < T0["ext"]:                                              # top-left corner: clear of the tea cup and walnuts
+        for k, ln in enumerate(["כל הקבוצות שילבו", "פעילות גופנית."]):
+            pill_at(d, ln, FBODY, 205, 140 + k * STEP, LAND["shoes"] + k * 0.15, t, t_out=T0["pull"] + 0.45)
+    else:                                                            # rising camera: each line comes in once the cloth under it is free
+        e = T0["ext"]; X = EXT_T
+        pill(d, "ומה גילו החוקרים?", FHEAD, 140, e + X["title"], t, t_out=e + X["msg"] - 0.35)
+        for k, ln in enumerate(RES):
+            bp(d, ln, X["res_y"][k], e + X["res"][k], t, t_out=e + X["msg"] - 0.35 + 0.05 * k, hi=k == 2)
+        for k, ln in enumerate(MSG):
+            bp(d, ln, 140 + k * STEP, e + X["msg"] + 0.2 * k, t, hi=k == 3)
     return L
+def pill_at(d, txt, font, cx, y, t_in, t, t_out=None):               # white capsule centred on x=cx
+    a = eo((t - t_in) / 0.28)
+    if t_out is not None: a *= 1 - eio((t - t_out) / 0.25)
+    if a <= 0: return
+    bb = d.textbbox((0, 0), txt, font=font, direction="rtl", language="he"); tw = bb[2] - bb[0]
+    ph = int(font.size * 1.05) + 20; top = y + int(12 * (1 - a)); x = cx - tw // 2
+    d.rounded_rectangle([x - 22, top, x + tw + 22, top + ph], radius=ph // 2, fill=(255, 255, 255, int(240 * a)))
+    d.text((x - bb[0], top + ph / 2 - (bb[1] + bb[3]) / 2), txt, font=font, fill=GREEN + (int(255 * a),), direction="rtl", language="he")
 # ---- green typography cards (result / message) ----
 CARDS = {"res": [("לאחר שישה חודשים,", 0), ("הירידה הגדולה ביותר", 1), ("ברמות הכולסטרול הרע (LDL)", 0),
                  ("נצפתה בקבוצת התזונה", 0), ("הים־תיכונית הירוקה.", 1)],
@@ -180,7 +192,7 @@ def card(t, name):
 def disclaimer(d, t, t_in, fg, bg):
     f = FB(20)
     for k, ln in enumerate(["מבוסס על מחקר DIRECT-PLUS של אוניברסיטת בן-גוריון.", "המחקר בחן תוכנית תזונה ואורח חיים כוללת ולא את המוצר לבדו."]):
-        pill(d, ln, f, H - 210 + k * 34, t_in, t, fg=fg, bg=bg, pad=(14, 6))
+        pill(d, ln, f, 926 + k * 32, t_in, t, fg=fg, bg=bg, pad=(14, 6))
 
 # ---- connecting lines (source coords) ----
 P = {k: tuple(v) for k, v in CFG.get("points", {"walnut": (138, 205), "tea": (352, 195), "glass": (98, 358), "plate": (298, 425), "salad": (140, 625), "shoes": (350, 700)}).items()}
@@ -188,28 +200,57 @@ E = [("walnut", "tea"), ("walnut", "glass"), ("tea", "plate"), ("glass", "plate"
 def to_out(p, z):
     cw, ch = SW / z, SH / z; x0, y0 = (SW - cw) / 2, min(max(CY * SH - ch / 2, 0), SH - ch)
     return ((p[0] - x0) * W / cw, (p[1] - y0) * H / ch)
-def lines_layer(t, z):
-    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); t1 = T0["pull"] + 1.0
-    if t < t1: return L
-    for k, (a, b) in enumerate(E):
-        u = eio((t - t1 - k * 0.12) / 0.35)
+TRK = json.load(open(CFG["ext_track"])) if "ext_track" in CFG else None
+ZX = CFG.get("ext_zoom", 0.08)                                       # gentle extra push in the rising shot (keeps the top band free)
+def zx(tr): return 1 + ZX * eio(tr / 9.0)
+def ext_pt(p, k, z):                                                 # source point -> output, through the tracked camera rise
+    s_, tx, ty = TRK[min(k, len(TRK) - 1)]
+    x, y = p[0] * W / SW * s_ + tx, p[1] * H / SH * s_ + ty
+    return (W / 2 + (x - W / 2) * z, y * z)
+def lines_layer(t, k, z):
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); t1 = T0["ext"] + EXT_T["title"]
+    fo = 1 - eio((t - (T0["ext"] + EXT_T["msg"] - 0.4)) / 0.4)
+    if t < t1 or fo <= 0: return L
+    for j, (a, b) in enumerate(E):
+        u = eio((t - t1 - 0.15 - j * 0.12) / 0.35)
         if u <= 0: continue
-        pa, pb = to_out(P[a], z), to_out(P[b], z)
-        d.line([pa, (pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u)], fill=GREEN + (235,), width=4)
-    for k, (n, p) in enumerate(P.items()):
-        u = eo((t - t1 - k * 0.1) / 0.35)
+        pa, pb = ext_pt(P[a], k, z), ext_pt(P[b], k, z)
+        d.line([pa, (pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u)], fill=GREEN + (int(235 * fo),), width=3)
+    for j, (n, p) in enumerate(P.items()):
+        u = eo((t - t1 - j * 0.1) / 0.35)
         if u <= 0: continue
-        x, y = to_out(p, z); r = 11 * u
-        d.ellipse([x - r, y - r, x + r, y + r], fill=LIME + (255,), outline=GREEN + (255,), width=3)
+        x, y = ext_pt(p, k, z); r = 9 * u
+        d.ellipse([x - r, y - r, x + r, y + r], fill=LIME + (int(255 * fo),), outline=GREEN + (int(255 * fo),), width=3)
     return L
+# item extents (source px) used to time the ext texts so no capsule ever sits on an item
+BOX = CFG.get("boxes", {"walnut": [285, 355, 515, 590], "tea": [640, 170, 830, 360], "glass": [150, 730, 330, 910],
+                         "plate": [460, 560, 1000, 1050], "salad": [150, 990, 540, 1380], "mat": [500, 1080, 1060, 1760]})
+def _clear_time(y0, y1, x0, x1):
+    for k in range(len(TRK)):
+        z = zx(k / FPS); hit = False
+        for bx in BOX.values():
+            ax, ay = ext_pt(bx[:2], k, z); bx_, by = ext_pt(bx[2:], k, z)
+            if ay < y1 + 10 and by > y0 - 10 and ax < x1 + 6 and bx_ > x0 - 6: hit = True; break
+        if not hit: return k / FPS
+    return len(TRK) / FPS
+def _pill_box(txt, font, y):
+    bb = font.getbbox(txt, direction="rtl", language="he"); tw = bb[2] - bb[0]; ph = int(font.size * 1.05) + 20
+    return y, y + ph, (W - tw) / 2 - 22, (W + tw) / 2 + 22
+if TRK:
+    EXT_T["title"] = max(0.8, _clear_time(*_pill_box("ומה גילו החוקרים?", FHEAD, 140)))
+    ys = [140 + 56 + 11 + k * STEP for k in range(3)]; EXT_T["res_y"] = ys; prev = EXT_T["title"] + 0.25; EXT_T["res"] = []
+    for k, ln in enumerate(RES):
+        prev = max(prev + 0.35, _clear_time(*_pill_box(ln, FBODY, ys[k]))); EXT_T["res"].append(prev)
+    EXT_T["msg"] = EXT_T["res"][-1] + CFG.get("res_hold", 3.0)
+    print("ext text times", EXT_T)
 
 # ---- small item labels: dot on the item, thin line in the text colour, label fades in with the copy ----
-LBL = [("glass", "מנקאי", (240, 690), "u", "glass", 0.2), ("tea", "תה ירוק", (585, 205), "l", "glass", 0.55),
-       ("walnut", "אגוזי מלך", (270, 405), "l", "glass", 0.9), ("shoes", "פעילות גופנית", (470, 1560), "l", "shoes", 0.1)]
+LBL = [("glass", "מנקאי", (240, 690), "u", "glass", 0.2), ("tea", "תה ירוק", (735, 395), "d", "glass", 0.55),
+       ("walnut", "אגוזי מלך", (270, 405), "l", "glass", 0.9), ("shoes", "פעילות גופנית", (800, 1205), "u", "shoes", 0.1)]
 LBL = CFG.get("labels", LBL)
 def labels_layer(t, z):
     TX = []
-    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); f = FS(30); t_out = T0["pull"] + 0.55
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); f = FS(25); t_out = T0["pull"] + 0.45
     for item, txt, anc, side, cue, dt in LBL:
         t_in = LAND[cue] + dt
         fo = 1 - eio((t - t_out) / 0.35)
@@ -226,6 +267,7 @@ def labels_layer(t, z):
         cy = ay - (bb[1] + bb[3]) / 2
         if side == "l": x = ax - g - tw
         elif side == "r": x = ax + g
+        elif side == "d": x = ax - tw / 2; cy += (bb[3] - bb[1]) / 2 + g
         else: x = ax - tw / 2; cy -= (bb[3] - bb[1]) / 2 + g
         tx = (x - bb[0], cy + 6 * (1 - u_tx)); TX.append((tx, txt, u_tx))
         d.text(tx, txt, font=f, fill=GREEN + (int(255 * u_tx),), direction="rtl", language="he")
@@ -240,12 +282,15 @@ LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
 def end_card(t):
     u = t - T0["end"]
     im = Image.new("RGBA", (W, H), GREEN + (255,)); d = ImageDraw.Draw(im)
-    s = 0.9 + 0.1 * eo(u / 0.6); lw = int(460 * s); lh = int(LG.height * lw / LG.width)
+    lw = 251; lh = int(LG.height * lw / LG.width)                     # client layout: small logo on top, big two-line line mid-frame
     lg = LG.resize((lw, max(lh, 1)), Image.LANCZOS); al = lg.getchannel("A").point(lambda v: int(v * eo(u / 0.5))); lg.putalpha(al)
-    im.alpha_composite(lg, ((W - lw) // 2, 380 - lh // 2))
-    f = FH(62)
-    pill(d, "חלק מתזונה", f, 524, T0["end"] + 0.35, t, fg=(255, 255, 255), bg=(0, 0, 0, 0))
-    pill(d, "שנחקרה מדעית.", f, 590, T0["end"] + 0.55, t, fg=LIME, bg=(0, 0, 0, 0))
+    im.alpha_composite(lg, ((W - lw) // 2, 192 - lh // 2))
+    f = FH(105)
+    for txt, ytop, col, ti in [("חלק מתזונה", 522, (255, 255, 255), 0.35), ("שנחקרה מדעית.", 641, LIME, 0.55)]:
+        a = eo((t - T0["end"] - ti) / 0.35)
+        if a <= 0: continue
+        bb = d.textbbox((0, 0), txt, font=f, direction="rtl", language="he")
+        d.text(((W - (bb[2] - bb[0])) / 2 - bb[0], ytop - bb[1] + 10 * (1 - a)), txt, font=f, fill=col + (int(255 * a),), direction="rtl", language="he")
     disclaimer(d, t, T0["end"] + 0.7, (220, 235, 220), (0, 0, 0, 0))
     return im
 
@@ -270,8 +315,8 @@ for i in range(N):
         k = max(0, (t - (T0["walnut"] - 0.3)) / 0.3)                       # whip zoom out of intro
         z = 1.0 + 0.05 * t / T0["walnut"] + 0.3 * eio(k)
         if OPEN:                                                          # slow push toward the glass
-            z = 1.0 + 0.07 * eio(t / T0["walnut"])
-            base = crop_zoom(open_frame(t), z, 0.5, 0.74).convert("RGBA"); LAST_OPEN[0] = base
+            z = 1.0 + 0.05 * eio(t / T0["walnut"])
+            base = crop_zoom(open_frame(t), z, 0.66, 0.70).convert("RGBA"); LAST_OPEN[0] = base
         if OPEN: pass
         elif False:
             fr = [np.asarray(crop_zoom(EMPTY, z - 0.12 * j * k).convert("RGB"), np.float32) for j in range(5)]
@@ -280,7 +325,9 @@ for i in range(N):
     elif s[0] == "end":
         base = end_card(t)
     elif s[0] == "ext":
-        base = ext_frame().convert("RGBA")
+        k = int(round((t - T0["ext"]) * FPS)); z = zx(t - T0["ext"])
+        base = crop_zoom(ext_frame(), z, 0.5, 0.0).convert("RGBA")
+        base.alpha_composite(lines_layer(t, k, z))
     else:
         st = src_time(t); dt = abs(st - prev); prev = st
         z = zoom(t); base = crop_zoom(frame_at(st, dt), z, 0.5, CY).convert("RGBA")
@@ -291,9 +338,6 @@ for i in range(N):
         base.alpha_composite(labels_layer(t, z))
         if False:
             pass
-        LL = lines_layer(t, z); fo = 1 - eio((t - (T0["ext"] - 0.6)) / 0.5) if "ext" in T0 else 1
-        if fo < 1: LL.putalpha(LL.getchannel("A").point(lambda v: int(v * fo)))
-        base.alpha_composite(LL)
         if s[0] == "wipe":                                                   # green circle wipe from the glass
             r = int(1500 * eio(u)); gx, gy = to_out(P["glass"], z)
             m = Image.new("L", (W, H)); ImageDraw.Draw(m).ellipse([gx - r, gy - r, gx + r, gy + r], fill=255)
