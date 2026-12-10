@@ -9,6 +9,13 @@ W, H, FPS = 720, 1280, 30            # output
 GREEN, LIME = (0, 67, 18), (192, 249, 110)
 FH = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
 FB = lambda s: ImageFont.truetype(f"{FD}/SimonaPro-Medium.ttf", s)
+FS = lambda s: ImageFont.truetype(f"{FD}/SimonaPro-Bold.ttf", s)       # body copy / small texts (Manhattan = headlines only)
+def fit(txt, size=40, maxw=600):                                     # largest Simona size <= size that fits the frame
+    while size > 24:
+        f = FS(size); bb = f.getbbox(txt, direction="rtl", language="he")
+        if bb[2] - bb[0] <= maxw: return f
+        size -= 1
+    return FS(size)
 
 def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3            # ease-out cubic
 def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)         # smoothstep
@@ -91,6 +98,19 @@ def _frame(st, dt_src):
     return Image.fromarray(np.mean(fr, axis=0).astype(np.uint8))
 
 EMPTY = None
+OPEN = sys.argv[7] if len(sys.argv) > 7 else None                    # opening glass shot (still image or clip)
+_op = None; _ol = [None]
+def open_frame(t):
+    global _op
+    if OPEN.endswith((".png", ".jpg")):
+        if _ol[0] is None: _ol[0] = Image.open(OPEN).convert("RGB").resize((W, H), Image.LANCZOS)
+        return _ol[0]
+    if _op is None:
+        _op = subprocess.Popen(["ffmpeg", "-v", "error", "-i", OPEN, "-vf", f"fps={FPS},scale={W}:{H}:flags=lanczos", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    b = _op.stdout.read(W * H * 3)
+    if len(b) == W * H * 3: _ol[0] = Image.fromarray(np.frombuffer(b, np.uint8).reshape(H, W, 3))
+    return _ol[0]
+LAST_OPEN = [None]
 def crop_zoom(img, z, cx=0.5, cy=0.5):
     z = max(z, 1.0); w, h = img.size; cw, ch = w / z, h / z
     x0 = min(max(cx * w - cw / 2, 0), w - cw); y0 = min(max(cy * h - ch / 2, 0), h - ch)
@@ -115,27 +135,26 @@ T2B = ["• תזונה בריאה", "• תזונה ים־תיכונית", "• 
 INTRO_A = CFG.get("intro_a", 3.4)                                    # T1 hold, then T2 on the same table shot
 def text_layer(t):
     L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
-    if t < T0["walnut"] + 0.1:
-        f = FH(50)
-        if t < INTRO_A + 0.3:
-            for k, ln in enumerate(T1): pill(d, ln, f, 470 + 46 + k * 92, 0.15 + k * 0.18, t, t_out=INTRO_A)
-        else:
-            t2 = INTRO_A + 0.3; y0 = 330
-            for k, ln in enumerate(T2): pill(d, ln, f, y0 + k * 92, t2 + k * 0.18, t)
-            for k, ln in enumerate(T2B):
-                g = k == 2
-                pill(d, ln, f, y0 + 40 + (k + 3) * 92, t2 + 0.9 + k * 0.35, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,))
-    elif t < T0["plate"]:                                            # lower half is still empty cloth here
-        f = FH(44)
-        pill(d, "התזונה הים־תיכונית הירוקה כללה", f, 1010, T0["walnut"] + 0.15, t, t_out=T0["plate"] - 0.25)
-        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 1090, T0["walnut"] + 0.45, t, t_out=T0["plate"] - 0.25)
+    if t < T0["walnut"]:                                             # opening glass shot: title on screen from frame one
+        to = T0["walnut"] - 0.5
+        pill(d, T1[0], FH(54), 70, 0.0, t + 1, t_out=to)
+        pill(d, T1[1], FS(40), 150, 0.0, t + 1, t_out=to)
+        t2 = INTRO_A; y0 = 262; fb = FS(38)
+        for k, ln in enumerate(T2): pill(d, ln, fb, y0 + k * 68, t2 + k * 0.18, t, t_out=to)
+        for k, ln in enumerate(T2B):
+            g = k == 2
+            pill(d, ln, fb, y0 + 28 + (k + 3) * 68, t2 + 0.9 + k * 0.35, t, fg=LIME if g else GREEN, bg=(GREEN if g else (255, 255, 255)) + (240,), t_out=to)
+    elif t < T0["salad"]:                                            # lower band is still empty cloth here
+        f = fit("התזונה הים־תיכונית הירוקה כללה")
+        pill(d, "התזונה הים־תיכונית הירוקה כללה", f, 1010, T0["walnut"] + 0.25, t, t_out=T0["salad"] - 0.3)
+        pill(d, "מנקאי, תה ירוק ואגוזי מלך,", f, 1084, LAND["glass"] + 0.05, t, t_out=T0["salad"] - 0.3)
     elif t < LAND["shoes"]:                                          # top band stays clear above the tea cup
-        pill(d, "לצד הפחתת צריכת בשר.", FH(44), 24, T0["plate"] + 0.05, t, t_out=LAND["shoes"] - 0.25)
+        pill(d, "לצד הפחתת צריכת בשר.", FS(40), 24, T0["salad"] + 0.05, t, t_out=LAND["shoes"] - 0.25)
     elif t < T0["ext"]:
-        pill(d, "כל הקבוצות שילבו פעילות גופנית.", FH(44), 24, LAND["shoes"], t)
+        pill(d, "כל הקבוצות שילבו פעילות גופנית.", fit("כל הקבוצות שילבו פעילות גופנית."), 24, LAND["shoes"], t)
     else:                                                            # rising camera: text only where the cloth is free
-        e = T0["ext"]; f = FH(44)
-        pill(d, "כל הקבוצות שילבו פעילות גופנית.", f, 24, -1, t, t_out=e + 1.0)
+        e = T0["ext"]; f = fit("לאחר שישה חודשים, הירידה הגדולה ביותר")
+        pill(d, "כל הקבוצות שילבו פעילות גופנית.", fit("כל הקבוצות שילבו פעילות גופנית."), 24, -1, t, t_out=e + 1.0)
         pill(d, "ומה גילו החוקרים?", FH(50), 24, e + 1.4, t, t_out=e + 3.5)
         res = ["לאחר שישה חודשים, הירידה הגדולה ביותר", "ברמות הכולסטרול הרע (LDL)", "נצפתה בקבוצת התזונה", "הים־תיכונית הירוקה."]
         for k, (ln, ti) in enumerate(zip(res, [3.9, 4.3, 4.9, 7.0])):
@@ -184,6 +203,32 @@ def lines_layer(t, z):
         d.ellipse([x - r, y - r, x + r, y + r], fill=LIME + (255,), outline=GREEN + (255,), width=3)
     return L
 
+# ---- small item labels: dot on the item, thin line in the text colour, label fades in with the copy ----
+LBL = [("glass", "מנקאי", (240, 690), "u", "glass", 0.2), ("tea", "תה ירוק", (585, 205), "l", "glass", 0.55),
+       ("walnut", "אגוזי מלך", (270, 405), "l", "glass", 0.9), ("shoes", "פעילות גופנית", (470, 1475), "l", "shoes", 0.3)]
+LBL = CFG.get("labels", LBL)
+def labels_layer(t, z):
+    L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L); f = FS(30); t_out = T0["pull"] + 0.4
+    for item, txt, anc, side, cue, dt in LBL:
+        t_in = LAND[cue] + dt
+        fo = 1 - eio((t - t_out) / 0.35)
+        u_dot = eo((t - t_in) / 0.25) * fo; u_ln = eio((t - t_in - 0.1) / 0.35); u_tx = eo((t - t_in - 0.3) / 0.35) * fo
+        if u_dot <= 0: continue
+        (px, py), (ax, ay) = to_out(P[item], z), to_out(anc, z)
+        if u_ln > 0:
+            d.line([(px, py), (px + (ax - px) * u_ln, py + (ay - py) * u_ln)], fill=GREEN + (int(255 * fo),), width=2)
+        r = 6 * u_dot
+        d.ellipse([px - r - 2, py - r - 2, px + r + 2, py + r + 2], fill=(255, 255, 255, int(220 * u_dot)))
+        d.ellipse([px - r, py - r, px + r, py + r], fill=GREEN + (int(255 * u_dot),))
+        if u_tx <= 0: continue
+        bb = d.textbbox((0, 0), txt, font=f, direction="rtl", language="he"); tw = bb[2] - bb[0]; g = 8
+        cy = ay - (bb[1] + bb[3]) / 2
+        if side == "l": x = ax - g - tw
+        elif side == "r": x = ax + g
+        else: x = ax - tw / 2; cy -= (bb[3] - bb[1]) / 2 + g
+        d.text((x - bb[0], cy + 6 * (1 - u_tx)), txt, font=f, fill=GREEN + (int(255 * u_tx),), direction="rtl", language="he")
+    return L
+
 # ---- end card ----
 LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
 def end_card(t):
@@ -218,7 +263,11 @@ for i in range(N):
             EMPTY = Image.fromarray(np.frombuffer(b, np.uint8).reshape(SH, SW, 3)).crop(tuple(CFG.get("empty_box", (130, 450, 368, 864))))
         k = max(0, (t - (T0["walnut"] - 0.3)) / 0.3)                       # whip zoom out of intro
         z = 1.0 + 0.05 * t / T0["walnut"] + 0.3 * eio(k)
-        if False:
+        if OPEN:                                                          # slow push toward the glass
+            z = 1.0 + 0.07 * eio(t / T0["walnut"])
+            base = crop_zoom(open_frame(t), z, 0.5, 0.74).convert("RGBA"); LAST_OPEN[0] = base
+        if OPEN: pass
+        elif False:
             fr = [np.asarray(crop_zoom(EMPTY, z - 0.12 * j * k).convert("RGB"), np.float32) for j in range(5)]
             base = Image.fromarray(np.mean(fr, 0).astype(np.uint8)).convert("RGBA")
         else: base = crop_zoom(EMPTY, z).convert("RGBA")
@@ -229,8 +278,11 @@ for i in range(N):
     else:
         st = src_time(t); dt = abs(st - prev); prev = st
         z = zoom(t); base = crop_zoom(frame_at(st, dt), z, 0.5, CY).convert("RGBA")
-        if t < T0["walnut"] + 0.35:
+        if OPEN and t < T0["walnut"] + 0.5:                                  # soft dissolve from the glass shot
+            base = Image.blend(base, LAST_OPEN[0], max(0.0, 1 - eio((t - T0["walnut"]) / 0.5)))
+        elif t < T0["walnut"] + 0.35:
             base = Image.blend(base, crop_zoom(EMPTY, 1.35).convert("RGBA"), max(0.0, 1 - eio((t - T0["walnut"]) / 0.35)))
+        base.alpha_composite(labels_layer(t, z))
         if False:
             pass
         LL = lines_layer(t, z); fo = 1 - eio((t - (T0["ext"] - 0.6)) / 0.5) if "ext" in T0 else 1
