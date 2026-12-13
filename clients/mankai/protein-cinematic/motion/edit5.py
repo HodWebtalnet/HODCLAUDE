@@ -45,7 +45,7 @@ def clip_frames(path, s0, s1):
         b = p.stdout.read(W * H * 3)
         if len(b) < W * H * 3: break
         a = np.frombuffer(b, np.uint8).reshape(H, W, 3)
-        if path.endswith("jar.mp4"): a = tame_green(a)
+        if path.endswith("jar.mp4"): a = tame_green(a, s0 + len(out) / FPS)
         out.append(Image.fromarray(a))
     return out[:int(round((s1 - s0) * FPS))]
 BOWL = np.zeros((H, W), np.float32); BOWL[960:1400, 0:600] = 1
@@ -57,7 +57,25 @@ def _raw(t):
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
     return np.frombuffer(r, np.uint8).reshape(H, W, 3)
 GM, _, _ = greenmatch.make_matcher([_raw(t) for t in (6.9, 7.4, 7.9)], (30, 1050, 560, 1350)); _GK = [0]
-def tame_green(a): _GK[0] += 1; return GM(a, BOWL, _GK[0])
+def tame_green(a, t): _GK[0] += 1; return fix_jar(GM(a, BOWL, _GK[0]), t)
+# remove the ghostly powder mound above the jar rim (keep the footage's own jar): the area between the wall above it and
+# the back edge of the rim is refilled with the wall row just above, column by column. Anything that differs from the
+# clean frame there (the spoon or hand passing) is kept.
+JAR_CLEAN = _raw(1.55).astype(np.float32)
+_xs = np.arange(W); _xc, _ra = 860.0, 185.0
+_rim = 926 - 16 * np.sqrt(np.clip(1 - ((_xs - _xc) / _ra) ** 2, 0, 1))  # back edge of the rim ellipse
+_Z = np.zeros((H, W), np.float32); Y0W = 836
+for x in range(int(_xc - _ra) + 6, int(_xc + _ra) - 6): _Z[Y0W:int(_rim[x]) - 3, x] = 1
+WALL = np.repeat(JAR_CLEAN[Y0W - 6:Y0W - 2].mean(0, keepdims=True), H, 0)          # clean wall colour just above the mound
+_Z = np.asarray(Image.fromarray((_Z * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255
+def fix_jar(a, t):
+    f = a.astype(np.float32)
+    sp = np.abs(f - JAR_CLEAN).max(2) > 40
+    if t > 2.2:                                       # after the scoop: only the non-green spoon/hand is kept (the mound regrows)
+        r, g = f[..., 0], f[..., 1]; sp &= ~(g > r * 1.02)
+    sp = Image.fromarray(sp.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(15))
+    keep = np.asarray(sp.filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255
+    w = _Z * (1 - keep); return (f * (1 - w) + WALL * w).astype(np.uint8)
 # the set starts in each clip's first state (the jar station starts after the loose spoon has left the cloth)
 for stn in ["walnut", "eggs", "jar"]: paste(stn, clip_frames(CLIP[stn][0], CLIP[stn][1], CLIP[stn][1] + 0.05)[0])
 # timeline: ("act", stn) | ("pan", dur, camA, camB, tail_stn) | ("push", dur, camA, camB) | ("end", dur)
