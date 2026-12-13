@@ -49,13 +49,15 @@ def clip_frames(path, s0, s1):
         out.append(Image.fromarray(a))
     return out[:int(round((s1 - s0) * FPS))]
 BOWL = np.zeros((H, W), np.float32); BOWL[960:1400, 0:600] = 1
-BOWL = np.asarray(Image.fromarray((BOWL * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(25)), np.float32)[..., None] / 255
-def tame_green(a):                                    # the stirred drink: natural leaf green instead of neon (bowl only)
-    hsv = np.asarray(Image.fromarray(a).convert("HSV"), np.float32)
-    g = ((hsv[..., 0] > 45) & (hsv[..., 0] < 110) & (hsv[..., 1] > 90)).astype(np.float32)[..., None] * BOWL
-    hsv2 = hsv.copy(); hsv2[..., 1] *= 0.78; hsv2[..., 2] *= 0.90; hsv2[..., 0] = hsv2[..., 0] * 0.85 + 72 * 0.15
-    b = np.asarray(Image.fromarray(hsv2.clip(0, 255).astype(np.uint8), "HSV").convert("RGB"), np.float32)
-    return (a * (1 - g) + b * g).astype(np.uint8)
+BOWL = np.asarray(Image.fromarray((BOWL * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(25)), np.float64)[..., None] / 255
+# the stirred drink is recoloured to the real Mankai-in-water colour measured on the client's photo (motion/greenmatch.py)
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import greenmatch
+def _raw(t):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t}", "-i", "v5/jar.mp4", "-frames:v", "1", "-vf", f"scale={W}:{H}",
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    return np.frombuffer(r, np.uint8).reshape(H, W, 3)
+GM, _, _ = greenmatch.make_matcher([_raw(t) for t in (6.9, 7.4, 7.9)], (30, 1050, 560, 1350)); _GK = [0]
+def tame_green(a): _GK[0] += 1; return GM(a, BOWL, _GK[0])
 # the set starts in each clip's first state (the jar station starts after the loose spoon has left the cloth)
 for stn in ["walnut", "eggs", "jar"]: paste(stn, clip_frames(CLIP[stn][0], CLIP[stn][1], CLIP[stn][1] + 0.05)[0])
 # timeline: ("act", stn) | ("pan", dur, camA, camB, tail_stn) | ("push", dur, camA, camB) | ("end", dur)
