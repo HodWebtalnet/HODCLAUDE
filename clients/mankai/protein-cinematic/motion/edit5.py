@@ -24,7 +24,8 @@ CAM = {"eggs": (3420, 545, 1507), "walnut": (3200, 545, 1507), "jar": (1930, 800
 # (path, start, hand-exit point, end): the act plays start->exit, the clip keeps playing under the next camera move
 # from exit->end, so each hand leaves while the camera is already travelling (no smear on a still frame, no dead air)
 CLIP = {"eggs": ("v5/eggs.mp4", 0.30, 4.10, 4.90), "walnut": ("v5/walnut.mp4", 0.40, 4.50, 5.40),
-        "jar": ("v5/jar.mp4", 1.55, 6.75, 8.00)}
+        "jar": ("v5/jar_k4.mp4", 0.0, 7.10, 8.00)}
+HEAD = {}                                             # hands may only enter once the camera has settled (the set has no arm outside the clip box)
 def cam_box(c): cx, w, b = c; return box(cx, w, b)
 def lerp_box(a, b, u): return tuple(a[i] + (b[i] - a[i]) * u for i in range(4))
 def render(bx): return PANO.resize((W, H), Image.LANCZOS, box=bx)
@@ -45,44 +46,33 @@ def clip_frames(path, s0, s1):
         b = p.stdout.read(W * H * 3)
         if len(b) < W * H * 3: break
         a = np.frombuffer(b, np.uint8).reshape(H, W, 3)
-        if path.endswith("jar.mp4"): a = tame_green(a, s0 + len(out) / FPS)
         out.append(Image.fromarray(a))
     return out[:int(round((s1 - s0) * FPS))]
-BOWL = np.zeros((H, W), np.float32); BOWL[960:1400, 0:600] = 1
-BOWL = np.asarray(Image.fromarray((BOWL * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(25)), np.float64)[..., None] / 255
-# the stirred drink is recoloured to the real Mankai-in-water colour measured on the client's photo (motion/greenmatch.py)
-import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import greenmatch
-def _raw(t):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t}", "-i", "v5/jar.mp4", "-frames:v", "1", "-vf", f"scale={W}:{H}",
-                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    return np.frombuffer(r, np.uint8).reshape(H, W, 3)
-GM, _, _ = greenmatch.make_matcher([_raw(t) for t in (6.9, 7.4, 7.9)], (30, 1050, 560, 1350)); _GK = [0]
-def tame_green(a, t): _GK[0] += 1; return fix_jar(GM(a, BOWL, _GK[0]), t)
-# remove the ghostly powder mound above the jar rim (keep the footage's own jar): the area between the wall above it and
-# the back edge of the rim is refilled with the wall row just above, column by column. Anything that differs from the
-# clean frame there (the spoon or hand passing) is kept.
-JAR_CLEAN = _raw(1.55).astype(np.float32)
-_xs = np.arange(W); _xc, _ra = 860.0, 185.0
-_rim = 926 - 16 * np.sqrt(np.clip(1 - ((_xs - _xc) / _ra) ** 2, 0, 1))  # back edge of the rim ellipse
-_Z = np.zeros((H, W), np.float32); Y0W = 836
-for x in range(int(_xc - _ra) + 6, int(_xc + _ra) - 6): _Z[Y0W:int(_rim[x]) - 3, x] = 1
-WALL = np.repeat(JAR_CLEAN[Y0W - 6:Y0W - 2].mean(0, keepdims=True), H, 0)          # clean wall colour just above the mound
-_Z = np.asarray(Image.fromarray((_Z * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255
-def fix_jar(a, t):
-    f = a.astype(np.float32)
-    sp = np.abs(f - JAR_CLEAN).max(2) > 40
-    if t > 2.2:                                       # after the scoop: only the non-green spoon/hand is kept (the mound regrows)
-        r, g = f[..., 0], f[..., 1]; sp &= ~(g > r * 1.02)
-    sp = Image.fromarray(sp.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(15))
-    keep = np.asarray(sp.filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255
-    w = _Z * (1 - keep); return (f * (1 - w) + WALL * w).astype(np.uint8)
 # the set starts in each clip's first state (the jar station starts after the loose spoon has left the cloth)
-for stn in ["walnut", "eggs", "jar"]: paste(stn, clip_frames(CLIP[stn][0], CLIP[stn][1], CLIP[stn][1] + 0.05)[0])
+for stn in ["walnut", "eggs"]: paste(stn, clip_frames(CLIP[stn][0], CLIP[stn][1], CLIP[stn][1] + 0.05)[0])
+def _erase_set_spoon():                               # the old spoon's tip sticks out of the jar box: replace it with cloth
+    patch = PANO.crop((2395, 1125, 2565, 1195)); m = Image.new("L", patch.size, 0)
+    ImageDraw.Draw(m).rectangle([12, 10, patch.width - 12, patch.height - 10], fill=255)
+    PANO.paste(patch, (2215, 1105), m.filter(ImageFilter.GaussianBlur(6)))
+_erase_set_spoon()
+paste("jar", Image.open("v5/k_start.png").convert("RGB").resize((W, H), Image.LANCZOS))   # the designed start frame (no hand)
+# the ready drink glass in the product area takes the colour of the drink in the jar shot (one drink, one colour)
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import greenmatch as _gm
+def _match_glass():
+    ref = np.asarray(Image.open("v5/k_end.png").convert("RGB").resize((W, H)), np.float64)[1080:1300, 60:560].reshape(-1, 3)
+    ref = ref[_gm.green_px(ref)]; rl = _gm.rgb2lab(ref); rm, rs = rl.mean(0), rl.std(0)
+    x0, y0, x1, y1 = 1015, 770, 1240, 1160; g = np.asarray(PANO.crop((x0, y0, x1, y1)), np.float64)
+    m = _gm.green_px(g); sl = _gm.rgb2lab(g[m]); sm, ss = sl.mean(0), sl.std(0)
+    out = _gm.lab2rgb((_gm.rgb2lab(g) - sm) / ss * rs + rm)
+    w = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)), np.float64)[..., None] / 255
+    PANO.paste(Image.fromarray((g * (1 - w) + out * w).astype(np.uint8)), (x0, y0))
+_match_glass()
 # timeline: ("act", stn) | ("pan", dur, camA, camB, tail_stn) | ("push", dur, camA, camB) | ("end", dur)
 TL = [("act", "eggs"), ("pan", 1.4, CAM["eggs"], CAM["walnut"], "eggs"), ("act", "walnut"),
       ("pan", 2.3, CAM["walnut"], CAM["jar"], "walnut"), ("act", "jar"),
       ("pan", 2.4, CAM["jar"], CAM["prod"], "jar"), ("push", 2.3, CAM["prod"], (575, 870, None)), ("end", 2.6)]
-def dur(e): return CLIP[e[1]][2] - CLIP[e[1]][1] if e[0] == "act" else e[1]
+def dur(e): return CLIP[e[1]][2] - CLIP[e[1]][1] - HEAD.get(e[1], 0) if e[0] == "act" else e[1]
+def render_gen(stn): return PANO.resize((W, H), Image.LANCZOS, box=GEN[stn])
 T0 = []; t = 0
 for e in TL: T0.append(t); t += dur(e)
 TOTAL = t; TE = T0[-1]
@@ -138,13 +128,18 @@ def frames_out():
         if kind == "hold":
             for i in range(n): yield render(cam_box(e[2]))
         elif kind == "act":
-            stn = e[1]; cb = cam_box(CAM[stn])
-            for im in clip_frames(*CLIP[stn][:3]): paste(stn, im); yield render(cb)
+            stn = e[1]; cb = cam_box(CAM[stn]); p, s0, s1 = CLIP[stn][:3]
+            for im in clip_frames(p, s0 + HEAD.get(stn, 0), s1): paste(stn, im); yield render(cb)
         else:
             A, B = cam_box(e[2]), cam_box(e[3]); ease = eio if kind == "pan" else (lambda u: u)
             tail = clip_frames(CLIP[e[4]][0], CLIP[e[4]][2], CLIP[e[4]][3]) if kind == "pan" and len(e) > 4 else []
+            nxt = TL[k + 1][1] if k + 1 < len(TL) and TL[k + 1][0] == "act" else None
+            head = clip_frames(CLIP[nxt][0], CLIP[nxt][1], CLIP[nxt][1] + HEAD[nxt]) if nxt in HEAD else []
             for i in range(n):
                 if i < len(tail): paste(e[4], tail[i])
+                j = i - (n - len(head))
+                if head and j >= 0:
+                    paste(nxt, head[j])                       # Kling starts exactly on the designed start frame: no blend needed
                 u0, u1 = ease(i / n), ease((i + 0.5) / n)            # 180-degree shutter
                 speed = max(abs(lerp_box(A, B, u1)[j] - lerp_box(A, B, u0)[j]) for j in range(4)) * W / (B[2] - B[0])
                 ns = max(1, min(24, math.ceil(speed / 3)))
@@ -193,7 +188,7 @@ enc.stdin.close(); enc.wait()
 ins, fl = [], []
 for k, e in enumerate(TL):
     if e[0] == "act":
-        p, s0, _, s1 = CLIP[e[1]]; j = len(ins) // 2; ins += ["-i", p]; ms = int(T0[k] * 1000); d = s1 - s0
+        p, s0, _, s1 = CLIP[e[1]]; j = len(ins) // 2; ins += ["-i", p]; ms = int((T0[k] - HEAD.get(e[1], 0)) * 1000); d = s1 - s0
         fl.append(f"[{j}:a]atrim={s0}:{s1},asetpts=PTS-STARTPTS,afade=t=in:d=0.15,afade=t=out:st={d - 0.3}:d=0.3,adelay={ms}|{ms}[a{j}]")
 lab = "".join(f"[a{j}]" for j in range(len(ins) // 2))
 subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fl) + f";{lab}amix=inputs={len(ins) // 2}:normalize=0,apad=whole_dur={TOTAL}[o]",
