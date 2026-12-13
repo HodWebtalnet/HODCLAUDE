@@ -20,8 +20,11 @@ def box(cx, w, bottom=None):
     return (cx - w / 2, b - h, cx + w / 2, b)
 # generation boxes (where each clip lives in the set) and camera views (cx, w, bottom)
 GEN = {"eggs": box(3420, 545), "walnut": box(3200, 545), "jar": box(1930, 800)}
-CAM = {"eggs": (3420, 545, 1487), "walnut": (3200, 545, 1487), "jar": (1930, 800, PH), "prod": (575, 920, None)}
-CLIP = {"eggs": ("v5/eggs.mp4", 0.30, 4.80), "walnut": ("v5/walnut.mp4", 0.35, 4.95), "jar": ("v5/jar.mp4", 1.35, 7.95)}
+CAM = {"eggs": (3420, 545, 1507), "walnut": (3200, 545, 1507), "jar": (1930, 800, PH), "prod": (575, 920, None)}
+# (path, start, hand-exit point, end): the act plays start->exit, the clip keeps playing under the next camera move
+# from exit->end, so each hand leaves while the camera is already travelling (no smear on a still frame, no dead air)
+CLIP = {"eggs": ("v5/eggs.mp4", 0.30, 4.10, 4.90), "walnut": ("v5/walnut.mp4", 0.40, 4.50, 5.40),
+        "jar": ("v5/jar.mp4", 1.55, 6.75, 8.00)}
 def cam_box(c): cx, w, b = c; return box(cx, w, b)
 def lerp_box(a, b, u): return tuple(a[i] + (b[i] - a[i]) * u for i in range(4))
 def render(bx): return PANO.resize((W, H), Image.LANCZOS, box=bx)
@@ -41,54 +44,70 @@ def clip_frames(path, s0, s1):
     while True:
         b = p.stdout.read(W * H * 3)
         if len(b) < W * H * 3: break
-        out.append(Image.fromarray(np.frombuffer(b, np.uint8).reshape(H, W, 3)))
+        a = np.frombuffer(b, np.uint8).reshape(H, W, 3)
+        if path.endswith("jar.mp4"): a = tame_green(a)
+        out.append(Image.fromarray(a))
     return out[:int(round((s1 - s0) * FPS))]
-# the set starts in each clip's first state (the jar station starts without the loose spoon: the clip's frame at 1.35s)
-for stn in ["walnut", "eggs", "jar"]: paste(stn, clip_frames(*CLIP[stn][:2], CLIP[stn][1] + 0.05)[0])
-# timeline: ("hold", dur, cam) | ("act", stn) | ("pan", dur, camA, camB) | ("push", dur, camA, camB) | ("end", dur)
-TL = [("hold", 0.35, CAM["eggs"]), ("act", "eggs"), ("pan", 1.3, CAM["eggs"], CAM["walnut"]), ("act", "walnut"),
-      ("pan", 2.3, CAM["walnut"], CAM["jar"]), ("act", "jar"),
-      ("push", 3.2, CAM["prod"], (575, 870, None)), ("end", 2.6)]
+BOWL = np.zeros((H, W), np.float32); BOWL[960:1400, 0:600] = 1
+BOWL = np.asarray(Image.fromarray((BOWL * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(25)), np.float32)[..., None] / 255
+def tame_green(a):                                    # the stirred drink: natural leaf green instead of neon (bowl only)
+    hsv = np.asarray(Image.fromarray(a).convert("HSV"), np.float32)
+    g = ((hsv[..., 0] > 45) & (hsv[..., 0] < 110) & (hsv[..., 1] > 90)).astype(np.float32)[..., None] * BOWL
+    hsv2 = hsv.copy(); hsv2[..., 1] *= 0.78; hsv2[..., 2] *= 0.90; hsv2[..., 0] = hsv2[..., 0] * 0.85 + 72 * 0.15
+    b = np.asarray(Image.fromarray(hsv2.clip(0, 255).astype(np.uint8), "HSV").convert("RGB"), np.float32)
+    return (a * (1 - g) + b * g).astype(np.uint8)
+# the set starts in each clip's first state (the jar station starts after the loose spoon has left the cloth)
+for stn in ["walnut", "eggs", "jar"]: paste(stn, clip_frames(CLIP[stn][0], CLIP[stn][1], CLIP[stn][1] + 0.05)[0])
+# timeline: ("act", stn) | ("pan", dur, camA, camB, tail_stn) | ("push", dur, camA, camB) | ("end", dur)
+TL = [("act", "eggs"), ("pan", 1.4, CAM["eggs"], CAM["walnut"], "eggs"), ("act", "walnut"),
+      ("pan", 2.3, CAM["walnut"], CAM["jar"], "walnut"), ("act", "jar"),
+      ("pan", 2.4, CAM["jar"], CAM["prod"], "jar"), ("push", 2.3, CAM["prod"], (575, 870, None)), ("end", 2.6)]
 def dur(e): return CLIP[e[1]][2] - CLIP[e[1]][1] if e[0] == "act" else e[1]
 T0 = []; t = 0
 for e in TL: T0.append(t); t += dur(e)
 TOTAL = t; TE = T0[-1]
-# ---------- captions ----------
-FM = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
+# ---------- captions: capsules, the approved study standard scaled to 1080 ----------
+# body Simona Bold 44 (capsule 76), title Simona Bold 60 (capsule 93), gap 16; white capsule + dark green text,
+# the punch line in a dark green capsule with lime text. Safe zone y 210..1485; capsules sit on empty cloth/counter
+# under the action, the last line on the empty wall above the products.
 FB = lambda s: ImageFont.truetype(f"{FD}/SimonaPro-Bold.ttf", s)
-HEAD, BODY = FM(104), FB(48)
-# (lines [(text, font)], t_in, t_out); block top is placed so the block sits inside 64-79% of the frame
-CAPS = [([("חלבון מלא.", HEAD), ("שומעים את זה הרבה. אבל מה זה בעצם?", BODY)], 0.0, T0[2] + 0.5),
-        ([("יש תשע חומצות אמינו", BODY), ("שהגוף לא מייצר בעצמו.", BODY), ("את כולן צריך לקבל מהמזון.", BODY)], T0[2] + 0.95, T0[4] + 0.3),
-        ([("חלבון שמכיל את כל התשע,", BODY), ("נקרא חלבון מלא.", HEAD)], T0[4] + 0.75, T0[5] + 2.9, 1355),
-        ([("מנקאי הוא ירק שמכיל חלבון מלא,", BODY), ("לצד כ־60 רכיבי תזונה חיוניים.", BODY)], T0[5] + 3.3, T0[6] - 0.35, 1360),
-        ([("כפית אחת ביום.", HEAD)], T0[6] + 0.6, TE + 0.3, 293)]
-TOP = 1320                                            # block ink top: below every subject, block ends above 79% (1517)
-def ink(f):                                           # ink top/bottom of a Hebrew line (letters without descenders)
-    b = f.getbbox("אבגדהמשת", direction="rtl", language="he"); return b[1], b[3]
-def layout(lines, ytop=TOP):                                    # ink gaps: body->body 20px (leading ~1.0), headline<->body 52px
-    rows = []; y = 0
-    for k, (txt, f) in enumerate(lines):
-        if k:
-            pf = lines[k - 1][1]; y += ink(pf)[1] + (20 if pf is f is BODY else 52) - ink(f)[0]
-        rows.append((txt, f, y))
-    top = rows[0][2] + ink(rows[0][1])[0]; bot = rows[-1][2] + ink(rows[-1][1])[1]
-    y0 = ytop - top; assert ytop + bot - top <= 1517 or ytop < 960, (lines, ytop + bot - top)
-    return [(txt, f, int(y0 + y)) for txt, f, y in rows]
-LAY = [(layout(c[0], *c[3:]), c[1], c[2]) for c in CAPS]
+FM = lambda s: ImageFont.truetype(f"{FD}/Manhattan-650.ttf", s)
+FT, FBODY = FB(60), FB(44)
+PAD, GAP = (33, 15), 16
+WHITE_PILL, GREEN_PILL = (255, 255, 255, 240), GREEN + (240,)
+def ph(f): return int(f.size * 1.05) + 2 * PAD[1]
+LOW = 1300
+CAPS = [([("חלבון מלא.", FT, 0), ("שומעים את זה הרבה. אבל מה זה בעצם?", FBODY, 0)], 0.0, T0[1] + 0.55, 1288),
+        ([("יש תשע חומצות אמינו", FBODY, 0), ("שהגוף לא מייצר בעצמו.", FBODY, 0)], T0[1] + 0.9, T0[2] + 2.6, LOW),
+        ([("את כולן צריך לקבל מהמזון.", FBODY, 0)], T0[2] + 2.85, T0[3] + 0.45, LOW),
+        ([("חלבון שמכיל את כל התשע", FBODY, 0), ("נקרא חלבון מלא.", FBODY, 1)], T0[3] + 0.8, T0[4] + 2.9, LOW),
+        ([("מנקאי הוא ירק שמכיל חלבון מלא,", FBODY, 0), ("לצד כ־60 רכיבי תזונה חיוניים.", FBODY, 0)], T0[4] + 3.2, T0[5] + 0.6, LOW),
+        ([("כפית אחת ביום.", FT, 1)], T0[5] + 1.6, TE + 0.3, 300)]
+LAY = []
+for lines, ti, to, y in CAPS:
+    rows = []
+    for txt, f, hi in lines: rows.append((txt, f, hi, y)); y += ph(f) + GAP
+    assert y - GAP <= 1485, (lines, y)
+    LAY.append((rows, ti, to))
 for rows, _, _ in LAY:
-    for txt, f, y in rows:
+    for txt, f, hi, y in rows:
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), txt, font=f, direction="rtl", language="he")
-        assert bb[2] - bb[0] <= 860, (txt, bb[2] - bb[0])
+        assert bb[2] - bb[0] + 2 * PAD[0] <= 900, (txt, bb[2] - bb[0])
+def pill(d, txt, f, y, a, hi=False):
+    fg, bg = (LIME, GREEN_PILL) if hi else (GREEN, WHITE_PILL)
+    bb = d.textbbox((0, 0), txt, font=f, direction="rtl", language="he"); tw = bb[2] - bb[0]
+    h = ph(f); x = (W - tw) // 2; top = y + int(12 * (1 - a)); cy = top + h / 2
+    d.rounded_rectangle([x - PAD[0], top, x + tw + PAD[0], top + h], radius=h // 2, fill=bg[:3] + (int(bg[3] * a),))
+    d.text((x - bb[0], cy - (bb[1] + bb[3]) / 2), txt, font=f, fill=fg + (int(255 * a),), direction="rtl", language="he")
 def draw_text(d, txt, f, y, a, fg=GREEN):
     bb = d.textbbox((0, 0), txt, font=f, direction="rtl", language="he"); x = (W - (bb[2] - bb[0])) // 2 - bb[0]
     d.text((x, y + int(14 * (1 - a))), txt, font=f, fill=fg + (int(255 * a),), direction="rtl", language="he")
 def text_layer(t):
     L = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(L)
     for rows, ti, to in LAY:
-        for k, (txt, f, y) in enumerate(rows):
-            a = eo((t - ti - 0.12 * k) / 0.35) * (1 - eio((t - to) / 0.3))
-            if a > 0: draw_text(d, txt, f, y, a)
+        for k, (txt, f, hi, y) in enumerate(rows):
+            a = eo((t - ti - 0.15 * k) / 0.28) * (1 - eio((t - to) / 0.25))
+            if a > 0: pill(d, txt, f, y, a, hi)
     return L
 # ---------- picture ----------
 def frames_out():
@@ -100,10 +119,12 @@ def frames_out():
             for i in range(n): yield render(cam_box(e[2]))
         elif kind == "act":
             stn = e[1]; cb = cam_box(CAM[stn])
-            for im in clip_frames(*CLIP[stn]): paste(stn, im); yield render(cb)
+            for im in clip_frames(*CLIP[stn][:3]): paste(stn, im); yield render(cb)
         else:
             A, B = cam_box(e[2]), cam_box(e[3]); ease = eio if kind == "pan" else (lambda u: u)
+            tail = clip_frames(CLIP[e[4]][0], CLIP[e[4]][2], CLIP[e[4]][3]) if kind == "pan" and len(e) > 4 else []
             for i in range(n):
+                if i < len(tail): paste(e[4], tail[i])
                 u0, u1 = ease(i / n), ease((i + 0.5) / n)            # 180-degree shutter
                 speed = max(abs(lerp_box(A, B, u1)[j] - lerp_box(A, B, u0)[j]) for j in range(4)) * W / (B[2] - B[0])
                 ns = max(1, min(24, math.ceil(speed / 3)))
@@ -152,7 +173,7 @@ enc.stdin.close(); enc.wait()
 ins, fl = [], []
 for k, e in enumerate(TL):
     if e[0] == "act":
-        p, s0, s1 = CLIP[e[1]]; j = len(ins) // 2; ins += ["-i", p]; ms = int(T0[k] * 1000); d = s1 - s0
+        p, s0, _, s1 = CLIP[e[1]]; j = len(ins) // 2; ins += ["-i", p]; ms = int(T0[k] * 1000); d = s1 - s0
         fl.append(f"[{j}:a]atrim={s0}:{s1},asetpts=PTS-STARTPTS,afade=t=in:d=0.15,afade=t=out:st={d - 0.3}:d=0.3,adelay={ms}|{ms}[a{j}]")
 lab = "".join(f"[a{j}]" for j in range(len(ins) // 2))
 subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fl) + f";{lab}amix=inputs={len(ins) // 2}:normalize=0,apad=whole_dur={TOTAL}[o]",
