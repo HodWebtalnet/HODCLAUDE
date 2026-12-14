@@ -24,7 +24,7 @@ CAM = {"eggs": (3420, 545, 1507), "walnut": (3200, 545, 1507), "jar": (1930, 800
 # (path, start, hand-exit point, end): the act plays start->exit, the clip keeps playing under the next camera move
 # from exit->end, so each hand leaves while the camera is already travelling (no smear on a still frame, no dead air)
 CLIP = {"eggs": ("v5/eggs.mp4", 0.30, 4.10, 4.90), "walnut": ("v5/walnut.mp4", 0.40, 4.50, 5.40),
-        "jar": ("v5/jar_k4.mp4", 0.0, 9.10, 10.00)}
+        "jar": ("v5/glass_k4.mp4", 0.0, 8.10, 8.90)}
 HEAD = {}                                             # hands may only enter once the camera has settled (the set has no arm outside the clip box)
 def cam_box(c): cx, w, b = c; return box(cx, w, b)
 def lerp_box(a, b, u): return tuple(a[i] + (b[i] - a[i]) * u for i in range(4))
@@ -55,11 +55,11 @@ def _erase_set_spoon():                               # the old spoon's tip stic
     ImageDraw.Draw(m).rectangle([12, 10, patch.width - 12, patch.height - 10], fill=255)
     PANO.paste(patch, (2215, 1105), m.filter(ImageFilter.GaussianBlur(6)))
 _erase_set_spoon()
-paste("jar", Image.open("v5/k_start.png").convert("RGB").resize((W, H), Image.LANCZOS))   # the designed start frame (no hand)
+paste("jar", Image.open("v5/g_start.png").convert("RGB").resize((W, H), Image.LANCZOS))   # the designed start frame (no hand)
 # the ready drink glass in the product area takes the colour of the drink in the jar shot (one drink, one colour)
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import greenmatch as _gm
 def _match_glass():
-    ref = np.asarray(Image.open("v5/k_end.png").convert("RGB").resize((W, H)), np.float64)[1080:1300, 60:560].reshape(-1, 3)
+    ref = np.asarray(Image.open("v5/g_end_c.png").convert("RGB").resize((W, H)), np.float64)[1000:1260, 270:530].reshape(-1, 3)
     ref = ref[_gm.green_px(ref)]; rl = _gm.rgb2lab(ref); rm, rs = rl.mean(0), rl.std(0)
     x0, y0, x1, y1 = 1015, 770, 1240, 1160; g = np.asarray(PANO.crop((x0, y0, x1, y1)), np.float64)
     m = _gm.green_px(g); sl = _gm.rgb2lab(g[m]); sm, ss = sl.mean(0), sl.std(0)
@@ -91,7 +91,8 @@ CAPS = [([("חלבון מלא.", FT, 0), ("שומעים את זה הרבה. אב
         ([("יש תשע חומצות אמינו", FBODY, 0), ("שהגוף לא מייצר בעצמו.", FBODY, 0)], T0[1] + 0.9, T0[2] + 2.6, LOW),
         ([("את כולן צריך לקבל מהמזון.", FBODY, 0)], T0[2] + 2.85, T0[3] + 0.45, LOW),
         ([("חלבון שמכיל את כל התשע", FBODY, 0), ("נקרא חלבון מלא.", FBODY, 1)], T0[3] + 0.8, T0[4] + 2.9, LOW),
-        ([("מנקאי הוא ירק שמכיל חלבון מלא,", FBODY, 0), ("לצד כ־60 רכיבי תזונה חיוניים.", FBODY, 0)], T0[4] + 3.2, T0[5] + 0.6, LOW),
+        ([("מנקאי הוא ירק שמכיל חלבון מלא", FBODY, 0), ("שהוכח כנספג,", FBODY, 0)], T0[4] + 3.2, T0[4] + 5.9, LOW),
+        ([("לצד עושר ייחודי של רכיבי תזונה.", FBODY, 0)], T0[4] + 6.15, T0[5] + 0.6, LOW),
         ([("כפית אחת ביום.", FT, 1)], T0[5] + 1.6, TE + 0.3, 300)]
 LAY = []
 for lines, ti, to, y in CAPS:
