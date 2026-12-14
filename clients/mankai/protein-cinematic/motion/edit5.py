@@ -24,7 +24,7 @@ CAM = {"eggs": (3420, 545, 1507), "walnut": (3200, 545, 1507), "jar": (1930, 800
 # (path, start, hand-exit point, end): the act plays start->exit, the clip keeps playing under the next camera move
 # from exit->end, so each hand leaves while the camera is already travelling (no smear on a still frame, no dead air)
 CLIP = {"eggs": ("v5/eggs.mp4", 0.30, 4.10, 4.90), "walnut": ("v5/walnut.mp4", 0.40, 4.50, 5.40),
-        "jar": ("v5/jar_k4.mp4", 0.0, 7.10, 8.00)}
+        "jar": ("v5/jar_k4.mp4", 0.0, 9.10, 10.00)}
 HEAD = {}                                             # hands may only enter once the camera has settled (the set has no arm outside the clip box)
 def cam_box(c): cx, w, b = c; return box(cx, w, b)
 def lerp_box(a, b, u): return tuple(a[i] + (b[i] - a[i]) * u for i in range(4))
@@ -36,7 +36,7 @@ MASKS = {}
 def paste(stn, img):                                  # put a clip frame into the set at its generation box
     x0, y0, x1, y1 = [int(round(v)) for v in GEN[stn]]
     sm = img.resize((x1 - x0, y1 - y0), Image.LANCZOS)
-    if stn not in MASKS: MASKS[stn] = feather_mask(sm.size)
+    if stn not in MASKS: MASKS[stn] = feather_mask(sm.size, 10 if stn == "jar" else 36)   # jar: the spoon handle enters from the frame edge
     PANO.paste(sm, (x0, y0), MASKS[stn])
 def clip_frames(path, s0, s1):
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{s0}", "-t", f"{s1 - s0 + 0.1}", "-i", path, "-vf", f"fps={FPS},scale={W}:{H}",
