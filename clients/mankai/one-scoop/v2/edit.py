@@ -13,9 +13,10 @@ def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3
 def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
 # (clip, source start, source end, playback speed, shift_down px): shift moves the picture down and extends the
 # plain wall above it, so the hand in the glass shot stays clear of the caption block.
-SHOTS = [("clips/k1.mp4", 2.45, 5.0, 0.85, 300),          # the clean part: one hand lifts the heaped scoop
-         ("clips/k2.mp4", 0.6, 3.3, 1.0, 0),              # cut before the dark gap opens under the drip
-         ("clips/k3.mp4", 1.8, 4.6, 1.0, 300, "stills/a3.png"),
+SHOTS = [("clips/k1b.mp4", 0.3, 3.3, 1.0, 0),            # hero: the heaped scoop on the mound, slow push-in
+         ("clips/k2.mp4", 0.6, 3.3, 1.0, 0),              # origin: the living plant in her hand
+         ("clips/k3b.mp4", 0.6, 2.3, 1.0, 300, "stills/b3.png"),   # the scoop blooms into the water...
+         ("clips/k3b.mp4", 8.2, 9.4, 1.0, 300, "stills/b3.png"),   # ...spoon out, straw in (the desk glass)
          ("clips/k4.mp4", 1.0, 4.1, 0.9, 0)]                # typing, reach, takes the glass (cut on the lift)
 XF = 0.12                                                   # near-cut: a 4-frame soft cut on the motion
 END = 3.4
@@ -53,8 +54,8 @@ def ph(f): return int(f.size * 1.05) + 2 * PAD[1]
 TOP = 293                                                   # story rule: the text block starts at 15% of the height
 CAPS = [([("חלבון מלא.", FT, 0), ("שומעים את זה הרבה. אבל מה זה בעצם?", FBODY, 0)], 0.15, T0[1] + 0.1),
         ([("יש תשע חומצות אמינו", FBODY, 0), ("שהגוף לא מייצר בעצמו.", FBODY, 0), ("את כולן צריך לקבל מהמזון.", FBODY, 0)], T0[1] + 0.3, T0[2] + 0.1),
-        ([("חלבון שמכיל את כל התשע", FBODY, 0), ("נקרא חלבון מלא.", FBODY, 1)], T0[2] + 0.35, T0[3] + 0.1),
-        ([("מנקאי הוא ירק שמכיל חלבון מלא,", FBODY, 0), ("לצד עושר תזונתי יוצא דופן", FBODY, 0), ("הכולל רכיבי תזונה חיוניים.", FBODY, 0)], T0[3] + 0.25, TE + 0.05)]
+        ([("חלבון שמכיל את כל התשע", FBODY, 0), ("נקרא חלבון מלא.", FBODY, 1)], T0[2] + 0.35, T0[4] + 0.1),
+        ([("מנקאי הוא ירק שמכיל חלבון מלא,", FBODY, 0), ("לצד עושר תזונתי יוצא דופן", FBODY, 0), ("הכולל רכיבי תזונה חיוניים.", FBODY, 0)], T0[4] + 0.25, TE + 0.05)]
 LAY = []
 for lines, ti, to in CAPS:
     y, rows = TOP, []
@@ -79,7 +80,7 @@ def text_layer(t):
 # ---------- end frame (frame 5): the real product on the counter, slow push-in, dark green type on the light wall ----------
 LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
 LG = Image.merge("RGBA", (*[Image.new("L", LG.size, c) for c in GREEN], LG.getchannel("A")))   # logo in the text colour
-EF = Image.open("stills/a5.png").convert("RGB")
+EF = Image.open("stills/b5c.png").convert("RGB")
 def draw_text(d, txt, f, y, a, fg):
     bb = d.textbbox((0, 0), txt, font=f, direction="rtl", language="he"); x = (W - (bb[2] - bb[0])) // 2 - bb[0]
     d.text((x, y + int(14 * (1 - a))), txt, font=f, fill=fg + (int(255 * a),), direction="rtl", language="he")
