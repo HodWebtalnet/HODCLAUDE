@@ -35,11 +35,11 @@ def eio(u): u = clamp(u); return u * u * (3 - 2 * u)
 # xf: transition INTO this shot: 0 = hard cut (default), n = n-frame soft cut (only for a match cut that needs it).
 SHOTS = [
     dict(src="clips/s1.mp4",   s0=0.00, dur=3.0, sp=1.0, z=(1.00, 1.03), ay=0.55, fix="", xf=0),  # 1 heap + spoon, dolly-in
-    dict(src="clips/s2.mp4",   s0=0.20, dur=3.0, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=0),  # 2 greenhouse carpet
-    dict(src="clips/s3a3.mp4", s0=0.15, dur=3.4, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=0),  # 3 powder -> greens
-    dict(src="clips/s3b.mp4",  s0=0.30, dur=1.2, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=0),  # 3b mixed + straw
-    dict(src="clips/s4.mp4",   s0=0.00, dur=2.6, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=0),  # 4 desk: hand lifts glass
-    dict(src="clips/s5.mp4",   s0=0.20, dur=3.5, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=0),  # 5 end: glass + real jar
+    dict(src="clips/s2.mp4",   s0=0.20, dur=3.0, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=3),  # 2 greenhouse carpet
+    dict(src="clips/s3a3.mp4", s0=0.15, dur=3.4, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=3),  # 3 powder -> greens
+    dict(src="clips/s3b.mp4",  s0=0.30, dur=1.1, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=3),  # 3b mixed + straw
+    dict(src="clips/s4c.mp4",  s0=0.20, dur=3.6, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=3),  # 4 desk: hand lifts glass
+    dict(src="clips/s5c.mp4",  s0=0.10, dur=3.5, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 5 end: glass + real jar
 ]
 T0 = [0.0]
 for s in SHOTS: T0.append(round(T0[-1] + s["dur"], 4))
@@ -86,7 +86,7 @@ for c, e in zip(CAPS, EXACT): assert " ".join(l[0] for l in c["lines"]) == e, e
 # timing of a caption (relative to its shot): in at +0.10 s, lines staggered 0.09 s, 0.5 s quart-out rise of 26 px;
 # out together over 0.18 s ending 1 frame before the cut, so every cut is a clean picture cut with no type on it.
 # The end card builds: logo +0.15, headline +0.35, body +0.65 and holds to the last frame (loops cleanly on IG).
-IN0, STAG, DIN, RISE, DOUT = 0.10, 0.09, 0.50, 26, 0.18
+IN0, STAG, DIN, RISE, DOUT = 0.15, 0.12, 0.65, 18, 0.25
 MAX_W = W - 2 * 90                                   # 900 px measure: 90 px side margins (UI-safe)
 
 LG = Image.open(LOGO).convert("RGBA"); LG = LG.crop(LG.getbbox())
@@ -152,7 +152,7 @@ def text_layer(t):
             txt, f, size, flags, tw, bb, py, ph = obj
             hi = "mark" in flags
             pw = tw + 2 * 34; x0 = (W - pw) / 2
-            pill, ink = ((0, 67, 18, int(240 * a)), LIME) if hi else ((255, 255, 255, int(236 * a)), GREEN)
+            pill, ink = ((0, 67, 18, int(230 * a)), LIME) if hi else ((255, 255, 255, int(222 * a)), GREEN)
             d.rounded_rectangle([x0, py + dy, x0 + pw, py + dy + ph], radius=ph // 2, fill=pill)
             d.text((W / 2, base + dy), txt, font=f, fill=ink + (int(255 * a),), anchor="ms",
                    direction="rtl", language="he")
