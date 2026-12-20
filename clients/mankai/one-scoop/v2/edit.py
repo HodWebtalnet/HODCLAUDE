@@ -13,21 +13,28 @@ def eo(u): u = min(max(u, 0), 1); return 1 - (1 - u) ** 3
 def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
 # (clip, source start, source end, playback speed, shift_down px): shift moves the picture down and extends the
 # plain wall above it, so the hand in the glass shot stays clear of the caption block.
-SHOTS = [("clips/k1.mp4", 0.4, 3.4, 1.0, 0),
-         ("clips/k2.mp4", 0.6, 3.6, 1.0, 0),
-         ("clips/k3.mp4", 0.3, 3.5, 1.0, 0),
+SHOTS = [("clips/k1.mp4", 2.45, 5.0, 0.85, 300),          # the clean part: one hand lifts the heaped scoop
+         ("clips/k2.mp4", 0.6, 3.5, 1.0, 0),              # cut before the dark gap opens under the drip
+         ("clips/k3.mp4", 1.8, 4.6, 1.0, 300, "stills/a3.png"),
          ("clips/k4.mp4", 0.2, 4.0, 1.0, 0)]
 XF = 0.12                                                   # near-cut: a 4-frame soft cut on the motion
 END = 3.4
-def load(path, s0, s1, sp, shift):
+def load(path, s0, s1, sp, shift, band=None):
     n = int(round((s1 - s0) / sp * FPS))
     vf = f"setpts=(PTS-STARTPTS)/{sp},fps={FPS},scale={W}:{H}" if sp != 1 else f"fps={FPS},scale={W}:{H}"
     p = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(s0), "-t", str(s1 - s0 + 0.2), "-i", path, "-vf", vf,
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
     fr = np.frombuffer(p, np.uint8).reshape(-1, H, W, 3)[:n]
-    if shift:
-        top = fr[:, :shift][:, ::-1]                       # mirror the plain wall upward (seamless at the join)
-        fr = np.concatenate([top, fr[:, :H - shift]], axis=1)
+    if shift:                                              # a fixed, hand-free wall band (from a clean still or the
+        src = np.asarray(Image.open(band).convert("RGB").resize((W, H)), np.float32) if band else fr[0].astype(np.float32)
+        top = src[:shift][::-1]                            # first frame) mirrored upward, feathered into the picture
+        fb = 48; wgt = np.linspace(1, 0, fb)[:, None, None]
+        out = np.empty_like(fr)
+        for i, f in enumerate(fr):
+            g = np.concatenate([top, f[:H - shift].astype(np.float32)], axis=0)
+            g[shift:shift + fb] = g[shift:shift + fb] * (1 - wgt) + src[:fb] * wgt
+            out[i] = g.astype(np.uint8)
+        fr = out
     return [Image.fromarray(f) for f in fr]
 CL = [load(*s) for s in SHOTS]
 T0 = [0.0]
@@ -46,7 +53,7 @@ def ph(f): return int(f.size * 1.05) + 2 * PAD[1]
 TOP = 293                                                   # story rule: the text block starts at 15% of the height
 CAPS = [([("חלבון מלא.", FT, 0), ("שומעים את זה הרבה. אבל מה זה בעצם?", FBODY, 0)], 0.15, T0[1] + 0.1),
         ([("יש תשע חומצות אמינו", FBODY, 0), ("שהגוף לא מייצר בעצמו.", FBODY, 0), ("את כולן צריך לקבל מהמזון.", FBODY, 0)], T0[1] + 0.3, T0[2] + 0.1),
-        ([("חלבון שמכיל את כל התשע", FBODY, 0), ("נקרא חלבון מלא.", FBODY, 1)], T0[2] + 0.3, T0[3] + 0.1),
+        ([("חלבון שמכיל את כל התשע", FBODY, 0), ("נקרא חלבון מלא.", FBODY, 1)], T0[2] + 0.35, T0[3] + 0.1),
         ([("מנקאי הוא ירק שמכיל חלבון מלא,", FBODY, 0), ("לצד עושר תזונתי יוצא דופן", FBODY, 0), ("הכולל רכיבי תזונה חיוניים.", FBODY, 0)], T0[3] + 0.25, TE + 0.05)]
 LAY = []
 for lines, ti, to in CAPS:
