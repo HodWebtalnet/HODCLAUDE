@@ -14,9 +14,9 @@ def eio(u): u = min(max(u, 0), 1); return u * u * (3 - 2 * u)
 # (clip, source start, source end, playback speed, shift_down px): shift moves the picture down and extends the
 # plain wall above it, so the hand in the glass shot stays clear of the caption block.
 SHOTS = [("clips/k1.mp4", 2.45, 5.0, 0.85, 300),          # the clean part: one hand lifts the heaped scoop
-         ("clips/k2.mp4", 0.6, 3.5, 1.0, 0),              # cut before the dark gap opens under the drip
+         ("clips/k2.mp4", 0.6, 3.3, 1.0, 0),              # cut before the dark gap opens under the drip
          ("clips/k3.mp4", 1.8, 4.6, 1.0, 300, "stills/a3.png"),
-         ("clips/k4.mp4", 0.2, 4.0, 1.0, 0)]
+         ("clips/k4.mp4", 1.0, 4.1, 0.9, 0)]                # typing, reach, takes the glass (cut on the lift)
 XF = 0.12                                                   # near-cut: a 4-frame soft cut on the motion
 END = 3.4
 def load(path, s0, s1, sp, shift, band=None):

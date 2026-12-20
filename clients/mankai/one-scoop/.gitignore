@@ -3,3 +3,4 @@ clips/*.mp4
 __pycache__/
 vid.mp4
 v2/clips/*.mp4
+v2/vid.mp4
