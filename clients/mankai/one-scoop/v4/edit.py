@@ -38,8 +38,9 @@ SHOTS = [
     dict(src="clips/s2.mp4",   s0=0.20, dur=3.0, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=10),  # 2 greenhouse carpet
     dict(src="clips/s3a3.mp4", s0=0.15, dur=3.4, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=10),  # 3 powder -> greens
     dict(src="clips/s3b.mp4",  s0=0.30, dur=1.1, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
-    dict(src="clips/s4d.mp4",  s0=0.20, dur=4.0, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass
-    dict(src="clips/s5d.mp4",  s0=0.50, dur=3.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 end: glass + real jar
+    dict(src="clips/s4e.mp4",  s0=0.30, dur=4.1, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass to drink
+    dict(src="clips/s5e.mp4",  s0=0.25, dur=4.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 hand takes the full glass out
+    dict(src="clips/s6.mp4",   s0=0.20, dur=3.8, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
 ]
 T0 = [0.0]
 for s in SHOTS: T0.append(round(T0[-1] + s["dur"], 4))
@@ -68,11 +69,11 @@ CAPS = [
     dict(shot=2, mode="green", top=250, lines=[
         ("חלבון שמכיל את כל התשע", "B", 56, ""),
         ("נקרא חלבון מלא.", "M", 92, "mark")]),
-    dict(shot=3, last=4, mode="green", top=250, lines=[
+    dict(shot=3, last=4, mode="green", top=215, lines=[
         ("מנקאי הוא ירק שמכיל חלבון מלא,", "M", 66, ""),
         ("לצד עושר תזונתי יוצא דופן", "B", 50, ""),
         ("הכולל רכיבי תזונה חיוניים.", "B", 50, "")]),
-    dict(shot=5, mode="green", top=215, logo=240, lines=[
+    dict(shot=6, mode="green", top=215, logo=240, lines=[
         ("כפית אחת ביום.", "M", 100, ""),
         ("מנקאי. עושר תזונתי טבעי", "B", 54, ""),
         ("כחלק מהשגרה שלכם.", "B", 54, "")]),
