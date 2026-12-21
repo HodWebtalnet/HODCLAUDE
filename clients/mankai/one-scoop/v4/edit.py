@@ -34,14 +34,14 @@ def eio(u): u = clamp(u); return u * u * (3 - 2 * u)
 # fix: per-shot ffmpeg pre-correction to match shots BEFORE the global grade (exposure / white balance).
 # xf: transition INTO this shot: 0 = hard cut (default), n = n-frame soft cut (only for a match cut that needs it).
 SHOTS = [
-    dict(src="clips/s1.mp4",   s0=0.00, dur=3.0, sp=1.0, z=(1.00, 1.03), ay=0.55, fix="", xf=0),  # 1 heap + spoon, dolly-in
-    dict(src="clips/s2.mp4",   s0=0.20, dur=3.0, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=10),  # 2 greenhouse carpet
-    dict(src="clips/s3a3.mp4", s0=0.15, dur=3.4, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=10),  # 3 powder -> greens
-    dict(src="clips/s3b.mp4",  s0=0.30, dur=1.1, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
-    dict(src="clips/s4e.mp4",  s0=0.30, dur=4.1, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass to drink
+    dict(src="clips/s1.mp4",   s0=0.00, dur=3.45, sp=1.0, z=(1.00, 1.03), ay=0.55, fix="", xf=0),  # 1 heap + spoon, dolly-in
+    dict(src="clips/s2.mp4",   s0=0.10, dur=3.45, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=10),  # 2 greenhouse carpet
+    dict(src="clips/s3a3.mp4", s0=0.00, dur=3.6, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=10),  # 3 powder -> greens
+    dict(src="clips/s3b.mp4",  s0=0.30, dur=2.6, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
+    dict(src="clips/s4e.mp4",  s0=0.10, dur=4.3, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass to drink
     dict(src="clips/s5e.mp4",  s0=0.25, dur=4.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 hand takes the full glass out
-    dict(src="clips/s6.mp4",   s0=0.20, dur=3.2, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
-    dict(src="stills/green_end.png", s0=0.0, dur=2.8, sp=1.0, z=(1.00, 1.00), ay=0.5, fix="", xf=10),  # 7 brand-green end card
+    dict(src="clips/s6.mp4",   s0=0.20, dur=4.0, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
+    dict(src="stills/green_end.png", s0=0.0, dur=3.3, sp=1.0, z=(1.00, 1.00), ay=0.5, fix="", xf=10),  # 7 brand-green end card
 ]
 T0 = [0.0]
 for s in SHOTS: T0.append(round(T0[-1] + s["dur"], 4))
@@ -74,16 +74,21 @@ CAPS = [
         ("מנקאי הוא ירק שמכיל חלבון מלא,", "M", 66, ""),
         ("לצד עושר תזונתי יוצא דופן", "B", 50, ""),
         ("הכולל רכיבי תזונה חיוניים.", "B", 50, "")]),
-    dict(shot=6, last=7, mode="green", top=215, logo=240, lines=[
+    dict(shot=6, mode="green", top=215, logo=240, lines=[
         ("כפית אחת ביום.", "M", 100, ""),
         ("מנקאי. עושר תזונתי טבעי", "B", 54, ""),
         ("כחלק מהשגרה שלכם.", "B", 54, "")]),
 ]
+CARD = dict(shot=7, mode="card", top=330, logo=300, lines=[
+    ("כפית אחת ביום.", "M", 132, "white"),
+    ("מנקאי. עושר תזונתי טבעי", "M", 88, "white"),
+    ("כחלק מהשגרה שלכם.", "M", 88, "lime")])
 EXACT = ["חלבון מלא. שומעים את זה הרבה. אבל מה זה בעצם?",
          "יש תשע חומצות אמינו שהגוף לא מייצר בעצמו. את כולן צריך לקבל מהמזון.",
          "חלבון שמכיל את כל התשע נקרא חלבון מלא.",
          "מנקאי הוא ירק שמכיל חלבון מלא, לצד עושר תזונתי יוצא דופן הכולל רכיבי תזונה חיוניים.",
          "כפית אחת ביום. מנקאי. עושר תזונתי טבעי כחלק מהשגרה שלכם."]
+assert " ".join(l[0] for l in CARD["lines"]) == EXACT[4]
 for c, e in zip(CAPS, EXACT): assert " ".join(l[0] for l in c["lines"]) == e, e
 # timing of a caption (relative to its shot): in at +0.10 s, lines staggered 0.09 s, 0.5 s quart-out rise of 26 px;
 # out together over 0.18 s ending 1 frame before the cut, so every cut is a clean picture cut with no type on it.
@@ -101,18 +106,20 @@ def layout(cap):
     """Capsule stack: each line sits centred in its own capsule, height 1.05 x size + 30, gap 14 px."""
     d = ImageDraw.Draw(Image.new("L", (1, 1)))
     y, rows = cap["top"], []
+    card = cap["mode"] == "card"
     if cap.get("logo"):
-        lg = tinted_logo(cap["logo"], GREEN)
-        rows.append(("logo", lg, y)); y += lg.height + 40
+        lg = tinted_logo(cap["logo"], LIME if card else GREEN)
+        rows.append(("logo", lg, 330 if card else y)); y += 0 if card else lg.height + 40
+    if card: y = 800
     for txt, kind, size, flags in cap["lines"]:
         f = font(kind, size)
         bb = d.textbbox((0, 0), txt, font=f, direction="rtl", language="he", anchor="ls")
-        ph = int(size * 1.05 + 30); tw = bb[2] - bb[0]
+        ph = int(size * (1.0 if card else 1.05) + (0 if card else 30)); tw = bb[2] - bb[0]
         assert tw + 70 <= MAX_W + 60, (txt, tw)
         # optical centre: middle of the letters' ink box
         base = y + ph / 2 - (bb[1] + bb[3]) / 2
         rows.append(("txt", (txt, f, size, flags, tw, bb, y, ph), base))
-        y += ph + PILL_GAP
+        y += ph + ((34 if size > 100 else 6) if card else PILL_GAP)
     bottom = y - PILL_GAP
     assert SAFE[0] <= cap["top"] and bottom <= SAFE[1], ("outside safe zone", cap["top"], bottom)
     return rows, bottom
@@ -132,6 +139,8 @@ for c in CAPS:
     c["to"] = T0[e + 1] - 1 / FPS - DOUT if e + 1 < len(SHOTS) else 1e9
     if e == len(SHOTS) - 1: c["ti"] = T0[s] + 0.15
 
+CARD["rows"], CARD["bottom"] = layout(CARD); CARD["ti"] = T0[7] + 0.05; CARD["to"] = 1e9
+CAPS.append(CARD)
 SCRIM_A = {"green": (WHITE, 0.42), "white": (INK, 0.32)}
 def text_layer(t):
     L = Image.new("RGBA", (W, H))
@@ -140,6 +149,9 @@ def text_layer(t):
         out = 1 - eio((t - c["to"]) / DOUT)
         end = c.get("last", c["shot"]) == len(SHOTS) - 1
         fg = GREEN if c["mode"] == "green" else WHITE
+        if c["mode"] == "card":                      # exact flat brand green over the graded plate
+            ga = eio((t - T0[7]) / 0.45)
+            L.alpha_composite(Image.new("RGBA", (W, H), GREEN + (int(255 * ga),)))
         d = ImageDraw.Draw(L)
         k = 0
         for kind, obj, base in c["rows"]:
@@ -149,13 +161,12 @@ def text_layer(t):
             if a <= 0: continue
             dy = RISE * (1 - a) - 8 * (1 - out)
             if kind == "logo":
-                kw = eio((t - T0[-2]) / 0.45)            # logo turns white as the brand-green card dissolves in
-                for col, w8 in ((GREEN, 1 - kw), (WHITE, kw)):
-                    if w8 <= 0: continue
-                    lg = Image.merge("RGBA", (*[Image.new("L", obj.size, v) for v in col], obj.getchannel("A").point(lambda v: int(v * a * w8))))
-                    L.alpha_composite(lg, ((W - lg.width) // 2, int(base + dy)))
-                continue
+                lg = obj.copy(); lg.putalpha(lg.getchannel("A").point(lambda v: int(v * a)))
+                L.alpha_composite(lg, ((W - lg.width) // 2, int(base + dy))); continue
             txt, f, size, flags, tw, bb, py, ph = obj
+            if c["mode"] == "card":
+                d.text((W / 2, base + dy), txt, font=f, fill=(LIME if flags == "lime" else WHITE) + (int(255 * a),),
+                       anchor="ms", direction="rtl", language="he"); continue
             hi = "mark" in flags
             pw = tw + 2 * 34; x0 = (W - pw) / 2
             pill, ink = ((0, 67, 18, int(230 * a)), LIME) if hi else ((255, 255, 255, int(222 * a)), GREEN)
