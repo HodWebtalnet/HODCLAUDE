@@ -35,11 +35,11 @@ def eio(u): u = clamp(u); return u * u * (3 - 2 * u)
 # xf: transition INTO this shot: 0 = hard cut (default), n = n-frame soft cut (only for a match cut that needs it).
 SHOTS = [
     dict(src="clips/s1.mp4",   s0=0.00, dur=3.0, sp=1.0, z=(1.00, 1.03), ay=0.55, fix="", xf=0),  # 1 heap + spoon, dolly-in
-    dict(src="clips/s2.mp4",   s0=0.20, dur=3.0, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=3),  # 2 greenhouse carpet
-    dict(src="clips/s3a3.mp4", s0=0.15, dur=3.4, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=3),  # 3 powder -> greens
-    dict(src="clips/s3b.mp4",  s0=0.30, dur=1.1, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=3),  # 3b mixed + straw
-    dict(src="clips/s4c.mp4",  s0=0.20, dur=3.6, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=3),  # 4 desk: hand lifts glass
-    dict(src="clips/s5c.mp4",  s0=0.10, dur=3.5, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 5 end: glass + real jar
+    dict(src="clips/s2.mp4",   s0=0.20, dur=3.0, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=10),  # 2 greenhouse carpet
+    dict(src="clips/s3a3.mp4", s0=0.15, dur=3.4, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=10),  # 3 powder -> greens
+    dict(src="clips/s3b.mp4",  s0=0.30, dur=1.1, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
+    dict(src="clips/s4c.mp4",  s0=0.20, dur=3.6, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass
+    dict(src="clips/s5d.mp4",  s0=0.50, dur=3.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 end: glass + real jar
 ]
 T0 = [0.0]
 for s in SHOTS: T0.append(round(T0[-1] + s["dur"], 4))
@@ -72,7 +72,7 @@ CAPS = [
         ("מנקאי הוא ירק שמכיל חלבון מלא,", "M", 66, ""),
         ("לצד עושר תזונתי יוצא דופן", "B", 50, ""),
         ("הכולל רכיבי תזונה חיוניים.", "B", 50, "")]),
-    dict(shot=5, mode="green", top=250, logo=260, lines=[
+    dict(shot=5, mode="green", top=215, logo=240, lines=[
         ("כפית אחת ביום.", "M", 100, ""),
         ("מנקאי. עושר תזונתי טבעי", "B", 54, ""),
         ("כחלק מהשגרה שלכם.", "B", 54, "")]),
