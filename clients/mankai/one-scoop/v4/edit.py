@@ -40,7 +40,8 @@ SHOTS = [
     dict(src="clips/s3b.mp4",  s0=0.30, dur=1.1, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
     dict(src="clips/s4e.mp4",  s0=0.30, dur=4.1, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass to drink
     dict(src="clips/s5e.mp4",  s0=0.25, dur=4.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 hand takes the full glass out
-    dict(src="clips/s6.mp4",   s0=0.20, dur=3.8, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
+    dict(src="clips/s6.mp4",   s0=0.20, dur=3.2, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
+    dict(src="stills/green_end.png", s0=0.0, dur=2.8, sp=1.0, z=(1.00, 1.00), ay=0.5, fix="", xf=10),  # 7 brand-green end card
 ]
 T0 = [0.0]
 for s in SHOTS: T0.append(round(T0[-1] + s["dur"], 4))
@@ -73,7 +74,7 @@ CAPS = [
         ("מנקאי הוא ירק שמכיל חלבון מלא,", "M", 66, ""),
         ("לצד עושר תזונתי יוצא דופן", "B", 50, ""),
         ("הכולל רכיבי תזונה חיוניים.", "B", 50, "")]),
-    dict(shot=6, mode="green", top=215, logo=240, lines=[
+    dict(shot=6, last=7, mode="green", top=215, logo=240, lines=[
         ("כפית אחת ביום.", "M", 100, ""),
         ("מנקאי. עושר תזונתי טבעי", "B", 54, ""),
         ("כחלק מהשגרה שלכם.", "B", 54, "")]),
@@ -129,7 +130,7 @@ for c in CAPS:
     c["scrim"] = scrim_mask(c["rows"], c["top"], c["bottom"])
     s = c["shot"]; e = c.get("last", s); c["ti"] = T0[s] + IN0
     c["to"] = T0[e + 1] - 1 / FPS - DOUT if e + 1 < len(SHOTS) else 1e9
-    if s == len(SHOTS) - 1: c["ti"] = T0[s] + 0.15
+    if e == len(SHOTS) - 1: c["ti"] = T0[s] + 0.15
 
 SCRIM_A = {"green": (WHITE, 0.42), "white": (INK, 0.32)}
 def text_layer(t):
@@ -137,7 +138,7 @@ def text_layer(t):
     for c in CAPS:
         if not (c["ti"] - 0.01 <= t <= c["to"] + DOUT + 0.01): continue
         out = 1 - eio((t - c["to"]) / DOUT)
-        end = c["shot"] == len(SHOTS) - 1
+        end = c.get("last", c["shot"]) == len(SHOTS) - 1
         fg = GREEN if c["mode"] == "green" else WHITE
         d = ImageDraw.Draw(L)
         k = 0
@@ -148,8 +149,12 @@ def text_layer(t):
             if a <= 0: continue
             dy = RISE * (1 - a) - 8 * (1 - out)
             if kind == "logo":
-                lg = obj.copy(); lg.putalpha(lg.getchannel("A").point(lambda v: int(v * a)))
-                L.alpha_composite(lg, ((W - lg.width) // 2, int(base + dy))); continue
+                kw = eio((t - T0[-2]) / 0.45)            # logo turns white as the brand-green card dissolves in
+                for col, w8 in ((GREEN, 1 - kw), (WHITE, kw)):
+                    if w8 <= 0: continue
+                    lg = Image.merge("RGBA", (*[Image.new("L", obj.size, v) for v in col], obj.getchannel("A").point(lambda v: int(v * a * w8))))
+                    L.alpha_composite(lg, ((W - lg.width) // 2, int(base + dy)))
+                continue
             txt, f, size, flags, tw, bb, py, ph = obj
             hi = "mark" in flags
             pw = tw + 2 * 34; x0 = (W - pw) / 2
@@ -254,7 +259,7 @@ assert written == NF, (written, NF)
 g = subprocess.Popen(["ffmpeg", "-v", "error", "-i", plate, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
 silent = OUT + ".silent.mp4" if MUSIC or SFXDIR else OUT
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                        "-i", "-", "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p",
+                        "-i", "-", "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-pix_fmt", "yuv420p",
                         "-movflags", "+faststart", silent], stdin=subprocess.PIPE)
 for i in range(NF):
     t = i / FPS; b = g.stdout.read(W * H * 3)
