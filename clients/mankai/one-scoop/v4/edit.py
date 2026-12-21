@@ -34,10 +34,9 @@ def eio(u): u = clamp(u); return u * u * (3 - 2 * u)
 # fix: per-shot ffmpeg pre-correction to match shots BEFORE the global grade (exposure / white balance).
 # xf: transition INTO this shot: 0 = hard cut (default), n = n-frame soft cut (only for a match cut that needs it).
 SHOTS = [
-    dict(src="clips/s1.mp4",   s0=0.00, dur=3.45, sp=1.0, z=(1.00, 1.03), ay=0.55, fix="", xf=0),  # 1 heap + spoon, dolly-in
-    dict(src="clips/s2.mp4",   s0=0.10, dur=3.45, sp=1.0, z=(1.00, 1.02), ay=0.60, fix="", xf=10),  # 2 greenhouse carpet
+    dict(src="clips/s1g.mp4",  s0=0.00, dur=7.2, sp=1.0, z=(1.00, 1.00), ay=0.55, fix="", xf=0),  # 1 heap + spoon (real powder colour), long dolly-in
     dict(src="clips/s3a3.mp4", s0=0.00, dur=3.6, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=10),  # 3 powder -> greens
-    dict(src="clips/s3b.mp4",  s0=0.30, dur=2.6, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
+    dict(src="clips/s3b.mp4",  s0=0.00, dur=3.6, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
     dict(src="clips/s4e.mp4",  s0=0.10, dur=4.3, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass to drink
     dict(src="clips/s5f.mp4",  s0=0.25, dur=4.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 hand takes the full glass out
     dict(src="clips/s6f.mp4",  s0=0.20, dur=4.0, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
@@ -59,37 +58,40 @@ def font(kind, size):
 # A line: (text, font kind, size, flags). Flags: "mark" = lime highlighter stroke behind the line.
 # Line breaks are by meaning; the words are the client's, unchanged (asserted below).
 CAPS = [
-    dict(shot=0, mode="green", top=250, lines=[
+    dict(shot=0, until=3.5, mode="green", top=250, lines=[
         ("חלבון מלא.", "M", 96, ""),
         ("שומעים את זה הרבה.", "B", 54, ""),
         ("אבל מה זה בעצם?", "B", 54, "")]),
-    dict(shot=1, mode="green", top=250, lines=[
+    dict(shot=0, at=3.6, mode="green", top=250, lines=[
         ("יש תשע חומצות אמינו", "M", 80, ""),
         ("שהגוף לא מייצר בעצמו.", "M", 80, ""),
         ("את כולן צריך לקבל מהמזון.", "B", 52, "")]),
-    dict(shot=2, mode="green", top=250, lines=[
+    dict(shot=1, mode="green", top=250, lines=[
         ("חלבון שמכיל את כל התשע", "B", 56, ""),
         ("נקרא חלבון מלא.", "M", 92, "mark")]),
-    dict(shot=3, last=4, mode="green", top=215, lines=[
-        ("מנקאי הוא ירק שמכיל חלבון מלא,", "M", 66, ""),
-        ("לצד עושר תזונתי יוצא דופן", "B", 50, ""),
-        ("הכולל רכיבי תזונה חיוניים.", "B", 50, "")]),
-    dict(shot=6, mode="green", top=215, logo=240, lines=[
+    dict(shot=2, mode="green", top=250, lines=[           # same headline/body proportion as the end card
+        ("מנקאי הוא ירק", "M", 100, ""),
+        ("שמכיל חלבון מלא,", "M", 100, "")]),
+    dict(shot=3, until=2.8, mode="green", top=215, lines=[
+        ("לצד עושר תזונתי יוצא דופן", "B", 54, ""),
+        ("הכולל רכיבי תזונה חיוניים.", "B", 54, "")]),
+    dict(shot=5, mode="green", top=215, logo=240, lines=[
         ("כפית אחת ביום.", "M", 100, ""),
         ("מנקאי. עושר תזונתי טבעי", "B", 54, ""),
         ("כחלק מהשגרה שלכם.", "B", 54, "")]),
 ]
-CARD = dict(shot=7, mode="card", top=330, logo=300, lines=[
+CARD = dict(shot=6, mode="card", top=330, logo=300, lines=[
     ("כפית אחת ביום.", "M", 132, "white"),
-    ("מנקאי. עושר תזונתי טבעי", "M", 88, "white"),
-    ("כחלק מהשגרה שלכם.", "M", 88, "lime")])
+    ("מנקאי. עושר תזונתי טבעי", "B", 66, "white"),
+    ("כחלק מהשגרה שלכם.", "B", 66, "lime")])
 EXACT = ["חלבון מלא. שומעים את זה הרבה. אבל מה זה בעצם?",
          "יש תשע חומצות אמינו שהגוף לא מייצר בעצמו. את כולן צריך לקבל מהמזון.",
          "חלבון שמכיל את כל התשע נקרא חלבון מלא.",
          "מנקאי הוא ירק שמכיל חלבון מלא, לצד עושר תזונתי יוצא דופן הכולל רכיבי תזונה חיוניים.",
          "כפית אחת ביום. מנקאי. עושר תזונתי טבעי כחלק מהשגרה שלכם."]
 assert " ".join(l[0] for l in CARD["lines"]) == EXACT[4]
-for c, e in zip(CAPS, EXACT): assert " ".join(l[0] for l in c["lines"]) == e, e
+J = lambda c: " ".join(l[0] for l in c["lines"])
+for got, e in zip([J(CAPS[0]), J(CAPS[1]), J(CAPS[2]), J(CAPS[3]) + " " + J(CAPS[4]), J(CAPS[5])], EXACT): assert got == e, (got, e)
 # timing of a caption (relative to its shot): in at +0.10 s, lines staggered 0.09 s, 0.5 s quart-out rise of 26 px;
 # out together over 0.18 s ending 1 frame before the cut, so every cut is a clean picture cut with no type on it.
 # The end card builds: logo +0.15, headline +0.35, body +0.65 and holds to the last frame (loops cleanly on IG).
@@ -135,11 +137,12 @@ def scrim_mask(rows, top, bottom):
 for c in CAPS:
     c["rows"], c["bottom"] = layout(c)
     c["scrim"] = scrim_mask(c["rows"], c["top"], c["bottom"])
-    s = c["shot"]; e = c.get("last", s); c["ti"] = T0[s] + IN0
+    s = c["shot"]; e = c.get("last", s); c["ti"] = T0[s] + c.get("at", 0) + IN0
     c["to"] = T0[e + 1] - 1 / FPS - DOUT if e + 1 < len(SHOTS) else 1e9
+    if "until" in c: c["to"] = T0[s] + c["until"] - DOUT
     if e == len(SHOTS) - 1: c["ti"] = T0[s] + 0.15
 
-CARD["rows"], CARD["bottom"] = layout(CARD); CARD["ti"] = T0[7] + 0.05; CARD["to"] = 1e9
+CARD["rows"], CARD["bottom"] = layout(CARD); CARD["ti"] = T0[6] + 0.05; CARD["to"] = 1e9
 CAPS.append(CARD)
 SCRIM_A = {"green": (WHITE, 0.42), "white": (INK, 0.32)}
 def text_layer(t):
@@ -150,7 +153,7 @@ def text_layer(t):
         end = c.get("last", c["shot"]) == len(SHOTS) - 1
         fg = GREEN if c["mode"] == "green" else WHITE
         if c["mode"] == "card":                      # exact flat brand green over the graded plate
-            ga = eio((t - T0[7]) / 0.45)
+            ga = eio((t - T0[6]) / 0.45)
             L.alpha_composite(Image.new("RGBA", (W, H), GREEN + (int(255 * ga),)))
         d = ImageDraw.Draw(L)
         k = 0
