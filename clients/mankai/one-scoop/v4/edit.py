@@ -39,8 +39,8 @@ SHOTS = [
     dict(src="clips/s3a3.mp4", s0=0.00, dur=3.6, sp=1.0, z=(1.00, 1.03), ay=0.70, fix="", xf=10),  # 3 powder -> greens
     dict(src="clips/s3b.mp4",  s0=0.30, dur=2.6, sp=1.0, z=(1.00, 1.02), ay=0.70, fix="", xf=10),  # 3b mixed + straw
     dict(src="clips/s4e.mp4",  s0=0.10, dur=4.3, sp=1.0, z=(1.00, 1.02), ay=0.65, fix="", xf=10),  # 4 desk: hand lifts glass to drink
-    dict(src="clips/s5e.mp4",  s0=0.25, dur=4.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 hand takes the full glass out
-    dict(src="clips/s6.mp4",   s0=0.20, dur=4.0, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
+    dict(src="clips/s5f.mp4",  s0=0.25, dur=4.6, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=10),  # 5 hand takes the full glass out
+    dict(src="clips/s6f.mp4",  s0=0.20, dur=4.0, sp=1.0, z=(1.00, 1.00), ay=0.75, fix="", xf=4),  # 6 pack shot: three jars
     dict(src="stills/green_end.png", s0=0.0, dur=3.3, sp=1.0, z=(1.00, 1.00), ay=0.5, fix="", xf=10),  # 7 brand-green end card
 ]
 T0 = [0.0]
