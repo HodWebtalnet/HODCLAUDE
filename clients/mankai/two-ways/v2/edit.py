@@ -40,8 +40,8 @@ SHOTS = [   # z>=1.2 anchored at the top (ay=0): crops the counter front / cabin
     dict(src="clips/c2l.mp4",  s0=1.00, dur=3.2, sp=1.20, z=(1.23, 1.23), ay=0.0, fix="", xf=4),   # 2c hand lifts the jug off and away
     dict(src="clips/c3.mp4",   s0=0.20, dur=3.3, sp=1.15, z=(1.20, 1.21), ay=0.0, fix="", xf=10),  # 3 midday: bottle into bag
     dict(src="stills/k3_e.png", s0=0.0, dur=0.7, sp=1.0, z=(1.21, 1.22), ay=0.0, fix="", xf=8),   # 3 clean hold: hand fully gone
-    dict(src="clips/c4a.mp4",  s0=0.30, dur=3.0, sp=1.40, z=(1.22, 1.22), ay=0.0, fix="", xf=10),  # 4a evening: powder into eggs
-    dict(src="clips/c4b2.mp4", s0=0.30, dur=2.8, sp=1.60, z=(1.22, 1.25), ay=0.0, fix="", xf=6),   # 4b fork whisks, eggs turn green
+    dict(src="clips/c4a_fx.mp4",  s0=0.30, dur=3.0, sp=1.40, z=(1.22, 1.22), ay=0.0, fix="", xf=10),  # 4a evening: powder into eggs
+    dict(src="clips/c4b2_fx.mp4", s0=0.30, dur=2.8, sp=1.60, z=(1.22, 1.25), ay=0.0, fix="", xf=6),   # 4b fork whisks, eggs turn green
     dict(src="clips/c5.mp4",   s0=0.30, dur=2.6, sp=1.0,  z=(1.20, 1.24), ay=0.0, fix="", xf=10),  # 5 together, evening
     dict(src="stills/green_end.png", s0=0.0, dur=2.3, sp=1.0, z=(1.00, 1.00), ay=0.5, fix="", xf=10),  # 6 brand-green end card
 ]
