@@ -33,14 +33,16 @@ def eio(u): u = clamp(u); return u * u * (3 - 2 * u)
 # camera is still moving at the cut (cut on motion). ay: vertical anchor of the push (0 top .. 1 bottom).
 # fix: per-shot ffmpeg pre-correction to match shots BEFORE the global grade (exposure / white balance).
 # xf: transition INTO this shot: 0 = hard cut (default), n = n-frame soft cut (only for a match cut that needs it).
-SHOTS = [
-    dict(src="clips/c1.mp4",  s0=0.30, dur=2.6, sp=1.0,  z=(1.00, 1.03), ay=0.60, fix="", xf=0),   # 1 morning still life
-    dict(src="clips/c2a.mp4", s0=0.30, dur=2.6, sp=1.6,  z=(1.03, 1.03), ay=0.60, fix="", xf=10),  # 2a powder into blender
-    dict(src="clips/c2b.mp4", s0=0.00, dur=2.0, sp=0.72, z=(1.03, 1.05), ay=0.60, fix="", xf=4),   # 2b blender running
-    dict(src="clips/c3.mp4",  s0=0.20, dur=3.3, sp=1.2,  z=(1.00, 1.02), ay=0.60, fix="", xf=10),  # 3 midday: bottle into bag
-    dict(src="clips/c4a.mp4", s0=0.30, dur=2.6, sp=1.6,  z=(1.02, 1.02), ay=0.60, fix="", xf=10),  # 4a evening: powder into eggs
-    dict(src="clips/c4b.mp4", s0=0.30, dur=1.9, sp=1.0,  z=(1.02, 1.04), ay=0.60, fix="", xf=4),   # 4b fork whisks
-    dict(src="clips/c5.mp4",  s0=0.30, dur=3.8, sp=0.95, z=(1.00, 1.04), ay=0.60, fix="", xf=10),  # 5 together, evening
+SHOTS = [   # z>=1.2 anchored at the top (ay=0): crops the counter front / cabinet out of the bottom of every shot
+    dict(src="clips/c1.mp4",   s0=0.30, dur=3.0, sp=1.0,  z=(1.20, 1.23), ay=0.0, fix="", xf=0),   # 1 morning still life
+    dict(src="clips/c2a2.mp4", s0=0.30, dur=3.2, sp=1.35, z=(1.22, 1.22), ay=0.0, fix="", xf=10),  # 2a powder onto fruit + yogurt
+    dict(src="clips/c2b2.mp4", s0=0.00, dur=2.6, sp=0.70, z=(1.22, 1.25), ay=0.0, fix="", xf=6),   # 2b finished shake, lid on
+    dict(src="clips/c3.mp4",   s0=0.20, dur=3.3, sp=1.15, z=(1.20, 1.21), ay=0.0, fix="", xf=10),  # 3 midday: bottle into bag
+    dict(src="stills/k3_e.png", s0=0.0, dur=0.7, sp=1.0, z=(1.21, 1.22), ay=0.0, fix="", xf=8),   # 3 clean hold: hand fully gone
+    dict(src="clips/c4a.mp4",  s0=0.30, dur=3.0, sp=1.40, z=(1.22, 1.22), ay=0.0, fix="", xf=10),  # 4a evening: powder into eggs
+    dict(src="clips/c4b2.mp4", s0=0.30, dur=2.8, sp=1.60, z=(1.22, 1.25), ay=0.0, fix="", xf=6),   # 4b fork whisks, eggs turn green
+    dict(src="clips/c5.mp4",   s0=0.30, dur=2.6, sp=1.0,  z=(1.20, 1.24), ay=0.0, fix="", xf=10),  # 5 together, evening
+    dict(src="stills/green_end.png", s0=0.0, dur=2.3, sp=1.0, z=(1.00, 1.00), ay=0.5, fix="", xf=10),  # 6 brand-green end card
 ]
 T0 = [0.0]
 for s in SHOTS: T0.append(round(T0[-1] + s["dur"], 4))
@@ -60,9 +62,9 @@ def font(kind, size):
 CAPS = [
     dict(shot=0, mode="green", top=250, lines=[("אבקה או כמוסות?", "M", 86, ""), ("תלוי איך נראה היום.", "B", 54, "")]),
     dict(shot=1, last=2, mode="green", top=250, lines=[("יש זמן לבלנדר?", "M", 86, ""), ("כפית אבקה בשייק.", "B", 54, "")]),
-    dict(shot=3, mode="green", top=250, lines=[("יוצאים מהבית?", "M", 86, ""), ("כמוסות בתיק, בלי הכנה.", "B", 54, "")]),
-    dict(shot=4, last=5, mode="green", top=250, lines=[("מכינים ארוחת ערב?", "M", 86, ""), ("כפית אבקה בחביתה.", "B", 54, "")]),
-    dict(shot=6, mode="green", top=250, lines=[("אותו מנקאי, שתי דרכים.", "M", 80, ""), ("איך הוא משתלב ביום שלכם?", "B", 54, "mark")]),
+    dict(shot=3, last=4, mode="green", top=250, lines=[("יוצאים מהבית?", "M", 86, ""), ("כמוסות בתיק, בלי הכנה.", "B", 54, "")]),
+    dict(shot=5, last=6, mode="green", top=250, lines=[("מכינים ארוחת ערב?", "M", 86, ""), ("כפית אבקה בחביתה.", "B", 54, "")]),
+    dict(shot=7, mode="green", top=250, lines=[("אותו מנקאי, שתי דרכים.", "M", 80, ""), ("איך הוא משתלב ביום שלכם?", "B", 54, "mark")]),
 ]
 EXACT = ["אבקה או כמוסות? תלוי איך נראה היום.", "יש זמן לבלנדר? כפית אבקה בשייק.", "יוצאים מהבית? כמוסות בתיק, בלי הכנה.", "מכינים ארוחת ערב? כפית אבקה בחביתה.", "אותו מנקאי, שתי דרכים. איך הוא משתלב ביום שלכם?"]
 for c, e in zip(CAPS, EXACT): assert " ".join(l[0] for l in c["lines"]) == e, e
@@ -113,6 +115,12 @@ for c in CAPS:
     if "until" in c: c["to"] = T0[s] + c["until"] - DOUT
     if e == len(SHOTS) - 1: c["ti"] = T0[s] + 0.15
 
+CARD = dict(shot=8, mode="card", top=330, logo=300, lines=[
+    ("אותו מנקאי, שתי דרכים.", "M", 112, "white"),
+    ("איך הוא משתלב ביום שלכם?", "B", 66, "lime")])
+assert " ".join(l[0] for l in CARD["lines"]) == EXACT[4]
+CARD["rows"], CARD["bottom"] = layout(CARD); CARD["ti"] = T0[8] + 0.05; CARD["to"] = 1e9
+CAPS.append(CARD)
 SCRIM_A = {"green": (WHITE, 0.42), "white": (INK, 0.32)}
 def text_layer(t):
     L = Image.new("RGBA", (W, H))
@@ -122,7 +130,7 @@ def text_layer(t):
         end = c.get("last", c["shot"]) == len(SHOTS) - 1
         fg = GREEN if c["mode"] == "green" else WHITE
         if c["mode"] == "card":                      # exact flat brand green over the graded plate
-            ga = eio((t - T0[6]) / 0.45)
+            ga = eio((t - T0[8]) / 0.45)
             L.alpha_composite(Image.new("RGBA", (W, H), GREEN + (int(255 * ga),)))
         d = ImageDraw.Draw(L)
         k = 0
