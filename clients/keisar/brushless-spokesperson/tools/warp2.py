@@ -23,6 +23,21 @@ for i in range(len(D)-1,0,-1): j-=ST[B[i][j]]; path.append(j)
 tg=gaussian_filter1d(tV[np.array(path[::-1])],sig*4,mode='nearest')
 fps=25; n=int(len(xo)/16000*fps); T=np.arange(n)/fps; src=np.interp(T,tA,tg)+np.maximum(T-tA[-1],0); idx=np.clip(np.round(src*25).astype(int),0,len(F)-1)
 sp=np.gradient(gaussian_filter1d(src,2))*fps; print('speed 5%% %.2f median %.2f 95%% %.2f; repeated frames %d/%d'%(*np.percentile(sp,[5,50,95]),(np.diff(idx)==0).sum(),n))
-h,w=F.shape[1:3]; p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-i',orig,'-map','0:v','-map','1:a','-c:v','libx264','-crf','12','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k',out],stdin=subprocess.PIPE)
-for i in idx: p.stdin.write(np.ascontiguousarray(F[i]).tobytes())
+
+# render at true fractional times: optical-flow interpolation between neighbouring source frames
+import cv2
+from concurrent.futures import ThreadPoolExecutor
+raw=subprocess.run(['ffmpeg','-v','error','-i',gen,'-f','rawvideo','-pix_fmt','rgb24','-'],capture_output=True).stdout; h,w=F.shape[1:3]; H=np.frombuffer(raw,np.uint8).reshape(-1,h,w,3); sfps=24
+gx,gy=np.meshgrid(np.arange(w,dtype=np.float32),np.arange(h,dtype=np.float32)); g=lambda f:cv2.resize(cv2.cvtColor(f,cv2.COLOR_RGB2GRAY),(w//2,h//2))
+def fr(t):
+    x=np.clip(t*sfps,0,len(H)-1.001); i=int(x); q=np.float32(x-i)
+    if q<.04: return H[i]
+    if q>.96: return H[i+1]
+    d=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); A0,B0=g(H[i]),g(H[i+1])
+    f=cv2.resize(d.calc(A0,B0,None),(w,h))*2; b=cv2.resize(d.calc(B0,A0,None),(w,h))*2
+    P=cv2.remap(H[i],gx-q*f[...,0],gy-q*f[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); Q=cv2.remap(H[i+1],gx-(1-q)*b[...,0],gy-(1-q)*b[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    return P if q<.5 and np.abs(P.astype(int)-Q).mean()>12 else cv2.addWeighted(P,float(1-q),Q,float(q),0)
+p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-i',orig,'-map','0:v','-map','1:a','-c:v','libx264','-crf','12','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k',out],stdin=subprocess.PIPE)
+with ThreadPoolExecutor(3) as ex:
+    for o in ex.map(fr,src): p.stdin.write(np.ascontiguousarray(o).tobytes())
 p.stdin.close(); p.wait()
