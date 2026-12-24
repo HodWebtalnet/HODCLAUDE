@@ -12,3 +12,6 @@ o?t.mp4
 o?a.m4a
 orig*.m4a
 i*.mp4
+*.wav
+src10.mp4
+__pycache__/
