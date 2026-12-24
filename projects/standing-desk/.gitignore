@@ -1,3 +1,5 @@
 *.log
 d?.mp4
 ?.mp4
+v2/*.mp4
+v2/sfx/*.log
