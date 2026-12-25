@@ -15,3 +15,4 @@ i*.mp4
 *.wav
 src10.mp4
 __pycache__/
+v3/*.mp4
