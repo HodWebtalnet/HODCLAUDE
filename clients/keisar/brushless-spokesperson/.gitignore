@@ -16,3 +16,4 @@ i*.mp4
 src10.mp4
 __pycache__/
 v3/*.mp4
+v3/full/*.mp4
