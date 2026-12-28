@@ -38,3 +38,12 @@ v3/clips/*
 v3/stills/*
 !v3/stills/k_*.png
 v3/**/*.log
+v4/clips/*
+!v4/clips/A.mp4
+!v4/clips/B2.mp4
+!v4/clips/C.mp4
+!v4/clips/D.mp4
+v4/stills/*
+!v4/stills/k_*.png
+!v4/stills/RF.png
+v4/**/*.log

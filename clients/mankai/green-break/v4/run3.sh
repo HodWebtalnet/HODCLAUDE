@@ -1,0 +1,3 @@
+. v4/pr.sh
+VB2="A man sits at an office desk with a glass of green drink standing on the desk in his right hand. The camera is on a tripod: framing is completely fixed from first to last frame, the top edge of the picture always cuts at his open shirt collar, his neck and head are never visible. He breathes, his other hand taps the notebook twice, turns the pen between the fingers and lays it down again, then rests on the page. The drink trembles slightly. Far behind, blurred colleagues move. Real-life speed, natural motion blur, five fingers on each hand. No camera movement, no zoom out, no face, no cut, no morphing, no text."
+./v4/v.sh wan B2 4 v4/stills/k_B.png v4/stills/k_B.png "$VB2"
