@@ -1,3 +1,6 @@
 clients/mankai/reference-video/opening/*.log
 clients/mankai/reference-video/opening/*.mp4
 clients/mankai/reference-video/music/*.log
+clients/mankai/green-pause/stills/S*
+clients/mankai/green-pause/**/*.log
+clients/mankai/green-pause/clips/*.jpg
